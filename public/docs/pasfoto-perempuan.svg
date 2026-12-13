@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" width="300" height="400">
+  <defs>
+    <linearGradient id="bgRed" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#b91c1c"/>
+      <stop offset="100%" stop-color="#991b1b"/>
+    </linearGradient>
+    <linearGradient id="skin2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7cfb2"/>
+      <stop offset="100%" stop-color="#e8b693"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="400" fill="url(#bgRed)"/>
+  <circle cx="150" cy="148" r="95" fill="#ffffff" opacity="0.06"/>
+  <!-- Formal Navy Hijab & Blazer -->
+  <path d="M32 400 C38 302 84 268 150 268 C216 268 262 302 268 400 Z" fill="#0f172a"/>
+  <path d="M76 286 C70 160 88 86 150 86 C212 86 230 160 224 286 C206 320 182 346 150 346 C118 346 94 320 76 286 Z" fill="#1e3a8a"/>
+  <!-- Face -->
+  <ellipse cx="150" cy="176" rx="52" ry="66" fill="url(#skin2)"/>
+  <!-- Eyes & Eyebrows -->
+  <path d="M118 160 Q130 154 140 160" stroke="#1e293b" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <path d="M160 160 Q170 154 182 160" stroke="#1e293b" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <circle cx="130" cy="174" r="4.8" fill="#0f172a"/>
+  <circle cx="170" cy="174" r="4.8" fill="#0f172a"/>
+  <!-- Nose & Smile -->
+  <path d="M150 176 L148 193 L154 194" stroke="#c88d67" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M134 212 Q150 224 166 212" stroke="#9f4e45" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <rect x="0" y="368" width="300" height="32" fill="#0f172a" opacity="0.45"/>
+  <text x="150" y="389" font-family="sans-serif" font-size="13" font-weight="bold" fill="#ffffff" text-anchor="middle" letter-spacing="1">PAS FOTO 3x4 • PKBM YBTI</text>
+</svg>

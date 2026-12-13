@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" width="300" height="400">
+  <defs>
+    <linearGradient id="bgBlue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1d4ed8"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f3c6a5"/>
+      <stop offset="100%" stop-color="#e3ad86"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="400" fill="url(#bgBlue)"/>
+  <circle cx="150" cy="148" r="95" fill="#ffffff" opacity="0.06"/>
+  <!-- Shoulders & White Formal Shirt + Navy Blazer -->
+  <path d="M28 400 C32 308 82 276 150 276 C218 276 268 308 272 400 Z" fill="#0f172a"/>
+  <path d="M112 276 L150 358 L188 276 Z" fill="#f8fafc"/>
+  <path d="M142 292 L158 292 L155 360 L150 374 L145 360 Z" fill="#b45309"/>
+  <!-- Neck -->
+  <rect x="128" y="232" width="44" height="52" rx="18" fill="#dfa780"/>
+  <!-- Ears -->
+  <ellipse cx="92" cy="176" rx="11" ry="18" fill="#e3ad86"/>
+  <ellipse cx="208" cy="176" rx="11" ry="18" fill="#e3ad86"/>
+  <!-- Head -->
+  <ellipse cx="150" cy="172" rx="58" ry="74" fill="url(#skin)"/>
+  <!-- Hair -->
+  <path d="M90 165 C88 102 115 84 150 84 C188 84 212 104 210 165 C204 134 185 118 150 120 C116 122 98 136 90 165 Z" fill="#1e293b"/>
+  <!-- Eyes & Eyebrows -->
+  <path d="M114 156 Q128 150 140 156" stroke="#1e293b" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M160 156 Q172 150 186 156" stroke="#1e293b" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <circle cx="128" cy="170" r="5" fill="#0f172a"/>
+  <circle cx="172" cy="170" r="5" fill="#0f172a"/>
+  <!-- Nose & Friendly Smile -->
+  <path d="M150 172 L147 192 L155 193" stroke="#c88d67" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M132 212 Q150 225 168 212" stroke="#9a5b44" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <rect x="0" y="368" width="300" height="32" fill="#0f172a" opacity="0.45"/>
+  <text x="150" y="389" font-family="sans-serif" font-size="13" font-weight="bold" fill="#ffffff" text-anchor="middle" letter-spacing="1">PAS FOTO 3x4 • PKBM YBTI</text>
+</svg>
