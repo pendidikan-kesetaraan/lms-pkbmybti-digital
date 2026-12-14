@@ -20,6 +20,7 @@ import type {
   UserRole,
 } from '../types/lms';
 import { lmsService } from '../services/lmsService';
+import { normalizeCmsColors } from '../services/seedData';
 import { supabaseRepository, type CloudSyncResult } from '../services/supabaseRepository';
 import { createId } from '../utils/formatters';
 
@@ -72,6 +73,7 @@ interface LmsContextValue {
   updateAuthTokens: (tokens: AuthConfig) => void;
   // CMS
   updateCms: (updater: (prev: CmsConfig) => CmsConfig) => void;
+  saveCmsNow: () => Promise<boolean>;
   resetCmsToDefault: () => void;
   resetEntireDatabase: () => void;
 }
@@ -89,25 +91,42 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const dbRef = useRef(db);
   dbRef.current = db;
   const hasHydratedCloudRef = useRef(false);
+  const cmsSaveTimerRef = useRef<number | null>(null);
+  const cmsDirtyUntilRef = useRef<number>(0);
 
-  // Persist local cache whenever db changes (skip before initial cloud check only if we haven't mutated)
+  // Persist local cache whenever db changes
   useEffect(() => {
     lmsService.saveDatabase(db);
   }, [db]);
 
-  // Apply dynamic CMS colors & document title in real time
+  // Apply ALL dynamic CMS element colors & document title in real time across Login, Admin, Guru, Siswa
   useEffect(() => {
     const root = document.documentElement;
-    const { colors, title } = db.cmsConfig;
-    root.style.setProperty('--lms-primary', colors.primary);
-    root.style.setProperty('--lms-secondary', colors.secondary);
-    root.style.setProperty('--lms-accent', colors.accent);
-    root.style.setProperty('--lms-success', colors.success);
-    root.style.setProperty('--lms-bg', colors.background);
-    root.style.setProperty('--lms-text', colors.text);
-    root.style.setProperty('--lms-grad-from', colors.gradFrom);
-    root.style.setProperty('--lms-grad-to', colors.gradTo);
-    document.title = `${title || 'LMS PKBM YBTI'} — Portal Pembelajaran`;
+    root.classList.add('lms-app-root');
+    const c = normalizeCmsColors(db.cmsConfig.colors);
+    root.style.setProperty('--lms-primary', c.primary);
+    root.style.setProperty('--lms-secondary', c.secondary);
+    root.style.setProperty('--lms-accent', c.accent);
+    root.style.setProperty('--lms-success', c.success);
+    root.style.setProperty('--lms-bg', c.background);
+    root.style.setProperty('--lms-text', c.text);
+    root.style.setProperty('--lms-text-muted', c.mutedText);
+    root.style.setProperty('--lms-grad-from', c.gradFrom);
+    root.style.setProperty('--lms-grad-to', c.gradTo);
+    root.style.setProperty('--lms-sidebar-bg', c.sidebarBg);
+    root.style.setProperty('--lms-header-bg', c.headerBg);
+    root.style.setProperty('--lms-card-bg', c.cardBg);
+    root.style.setProperty('--lms-inset-bg', c.insetBg);
+    root.style.setProperty('--lms-border', c.borderColor);
+    root.style.setProperty('--lms-menu-box-bg', c.menuBoxBg);
+    root.style.setProperty('--lms-menu-box-text', c.menuBoxText);
+    root.style.setProperty('--lms-menu-active-bg', c.menuActiveBg);
+    root.style.setProperty('--lms-menu-active-text', c.menuActiveText);
+    root.style.setProperty('--lms-input-bg', c.inputBg);
+    root.style.setProperty('--lms-input-text', c.inputText);
+    root.style.setProperty('--lms-input-border', c.inputBorder);
+    root.style.setProperty('--lms-btn-text', c.buttonText);
+    document.title = `${db.cmsConfig.title || 'LMS PKBM YBTI'} — Portal Pembelajaran`;
   }, [db.cmsConfig]);
 
   const dismissToast = useCallback((id: string) => {
@@ -127,7 +146,11 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSyncStatus('syncing');
       const cloudDb = await supabaseRepository.fetchRawDatabase();
       if (cloudDb) {
-        setDb(cloudDb);
+        const preserveLocalCms = Date.now() < cmsDirtyUntilRef.current;
+        setDb((prev) => ({
+          ...cloudDb,
+          cmsConfig: preserveLocalCms ? prev.cmsConfig : cloudDb.cmsConfig,
+        }));
       }
       setSyncStatus('synced');
     } catch (err) {
@@ -245,6 +268,11 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const logout = useCallback(() => {
+    if (cmsSaveTimerRef.current !== null) {
+      window.clearTimeout(cmsSaveTimerRef.current);
+      cmsSaveTimerRef.current = null;
+      void supabaseRepository.upsertConfig(dbRef.current.authConfig, dbRef.current.cmsConfig);
+    }
     setSession(null);
     lmsService.saveSession(null);
     pushToast({ type: 'info', title: 'Anda telah keluar dari sesi LMS.' });
@@ -481,19 +509,61 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [persistToCloud]
   );
 
+  const saveCmsNow = useCallback(async () => {
+    if (cmsSaveTimerRef.current !== null) {
+      window.clearTimeout(cmsSaveTimerRef.current);
+      cmsSaveTimerRef.current = null;
+    }
+    cmsDirtyUntilRef.current = Date.now() + 2000;
+    try {
+      setSyncStatus('syncing');
+      await supabaseRepository.upsertConfig(dbRef.current.authConfig, dbRef.current.cmsConfig);
+      setSyncStatus('synced');
+      return true;
+    } catch (err) {
+      console.error('Gagal menyimpan CMS ke Supabase:', err);
+      setSyncStatus('offline');
+      pushToast({
+        type: 'warning',
+        title: 'Gagal menyimpan CMS ke Cloud',
+        description: 'Perubahan tersimpan di lokal. Periksa koneksi lalu klik Simpan & Terapkan.',
+      });
+      return false;
+    }
+  }, [pushToast]);
+
   const updateCms = useCallback(
     (updater: (prev: CmsConfig) => CmsConfig) => {
       const nextCms = updater(dbRef.current.cmsConfig);
+      cmsDirtyUntilRef.current = Date.now() + 2500;
       setDb((prev) => ({ ...prev, cmsConfig: nextCms }));
-      persistToCloud(
-        () => supabaseRepository.upsertConfig(dbRef.current.authConfig, nextCms),
-        'pengaturan CMS'
-      );
+      setSyncStatus('syncing');
+
+      if (cmsSaveTimerRef.current !== null) {
+        window.clearTimeout(cmsSaveTimerRef.current);
+      }
+      cmsSaveTimerRef.current = window.setTimeout(() => {
+        cmsSaveTimerRef.current = null;
+        void supabaseRepository
+          .upsertConfig(dbRef.current.authConfig, dbRef.current.cmsConfig)
+          .then(() => {
+            setSyncStatus('synced');
+          })
+          .catch((err) => {
+            console.error('Gagal menyimpan pengaturan CMS ke Supabase:', err);
+            setSyncStatus('offline');
+          });
+      }, 220);
     },
-    [persistToCloud]
+    []
   );
 
   const resetCmsToDefault = useCallback(() => {
+    if (cmsSaveTimerRef.current !== null) {
+      window.clearTimeout(cmsSaveTimerRef.current);
+      cmsSaveTimerRef.current = null;
+    }
+    cmsDirtyUntilRef.current = Date.now() + 2000;
     const defaultCms = lmsService.getDefaultCms();
     setDb((prev) => ({ ...prev, cmsConfig: defaultCms }));
     persistToCloud(
@@ -535,6 +605,7 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       recordStudySeconds,
       updateAuthTokens,
       updateCms,
+      saveCmsNow,
       resetCmsToDefault,
       resetEntireDatabase,
     }),
@@ -564,6 +635,7 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       recordStudySeconds,
       updateAuthTokens,
       updateCms,
+      saveCmsNow,
       resetCmsToDefault,
       resetEntireDatabase,
     ]

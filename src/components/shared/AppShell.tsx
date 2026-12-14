@@ -49,13 +49,16 @@ export const AppShell: React.FC<AppShellProps> = ({
   const hasMoreForDrawer = navItems.length > 4;
 
   return (
-    <div className="relative min-h-screen w-full" style={{ backgroundColor: 'var(--lms-bg)' }}>
+    <div
+      className="relative min-h-screen w-full transition-colors duration-200"
+      style={{ backgroundColor: 'var(--lms-bg)', color: 'var(--lms-text)' }}
+    >
       <PageBackgroundLayer setting={pageBg} />
 
       <div className="relative z-10 flex min-h-screen">
         {/* Desktop & Tablet Collapsible Sidebar */}
         <aside
-          className={`no-print hidden lg:flex lg:flex-col lg:sticky lg:top-0 lg:h-screen border-r border-slate-200/80 bg-white/88 backdrop-blur-xl shadow-lg transition-all duration-200 ${
+          className={`no-print lms-sidebar hidden lg:flex lg:flex-col lg:sticky lg:top-0 lg:h-screen border-r backdrop-blur-xl shadow-lg transition-all duration-200 ${
             sidebarCollapsed ? 'w-20' : 'w-72'
           }`}
         >
@@ -75,7 +78,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   <h1 className="truncate text-sm font-extrabold tracking-tight text-slate-900">
                     {db.cmsConfig.title}
                   </h1>
-                  <span className="inline-block rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-indigo-700">
+                  <span className="lms-badge-primary inline-block rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider">
                     {roleBadge}
                   </span>
                 </div>
@@ -84,7 +87,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={() => setSidebarCollapsed((c) => !c)}
-              className="emboss-btn-soft rounded-xl p-1.5 text-slate-500"
+              className="emboss-btn-soft rounded-xl p-1.5"
               title={sidebarCollapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
             >
               {sidebarCollapsed ? (
@@ -106,9 +109,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   onClick={() => onSelectNav(item.id)}
                   title={sidebarCollapsed ? item.label : undefined}
                   className={`flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold transition-all ${
-                    isActive
-                      ? 'emboss-btn-primary text-white'
-                      : 'text-slate-600 hover:bg-slate-100/90 hover:text-slate-900'
+                    isActive ? 'lms-menu-item-active' : 'lms-menu-item'
                   } ${sidebarCollapsed ? 'justify-center px-2' : ''}`}
                 >
                   <span className="shrink-0">{item.icon}</span>
@@ -119,7 +120,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                         <span
                           className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold ${
                             isActive
-                              ? 'bg-white/20 text-white'
+                              ? 'bg-white/20 text-white lms-preserve-color'
                               : 'bg-amber-100 text-amber-800'
                           }`}
                         >
@@ -136,7 +137,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           {/* Footer Profile & Logout */}
           <div className="border-t border-slate-200/70 p-3">
             {!sidebarCollapsed && (
-              <div className="mb-2.5 rounded-2xl bg-slate-50/90 px-3 py-2.5 border border-slate-200/60">
+              <div className="emboss-inset mb-2.5 rounded-2xl px-3 py-2.5">
                 <p className="truncate text-xs font-extrabold text-slate-900">{userTitle}</p>
                 <p className="truncate text-[11px] text-slate-500">{userSubtitle}</p>
               </div>
@@ -144,7 +145,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={logout}
-              className={`emboss-btn-soft flex w-full items-center justify-center gap-2 rounded-2xl px-3 py-2.5 text-xs font-bold text-rose-700 hover:text-rose-800`}
+              className="emboss-btn-soft flex w-full items-center justify-center gap-2 rounded-2xl px-3 py-2.5 text-xs font-bold text-rose-700 hover:text-rose-800 lms-preserve-color"
             >
               <LogOut className="h-4 w-4" />
               {!sidebarCollapsed && <span>Keluar Sesi</span>}
@@ -155,13 +156,13 @@ export const AppShell: React.FC<AppShellProps> = ({
         {/* Main Column */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Top Bar */}
-          <header className="no-print sticky top-0 z-30 border-b border-slate-200/75 bg-white/85 px-4 py-3 backdrop-blur-xl sm:px-6">
+          <header className="no-print lms-header sticky top-0 z-30 border-b px-4 py-3 backdrop-blur-xl sm:px-6">
             <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(true)}
-                  className="emboss-btn-soft rounded-xl p-2 text-slate-700 lg:hidden"
+                  className="emboss-btn-soft rounded-xl p-2 lg:hidden"
                   aria-label="Buka menu navigasi"
                 >
                   <Menu className="h-5 w-5" />
@@ -194,7 +195,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <button
                   type="button"
                   onClick={logout}
-                  className="emboss-btn-soft inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-rose-700 lg:hidden"
+                  className="emboss-btn-soft inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-rose-700 lg:hidden lms-preserve-color"
                 >
                   <LogOut className="h-4 w-4" />
                   <span className="hidden sm:inline">Keluar</span>
@@ -209,7 +210,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           </main>
 
           {/* Footer */}
-          <footer className="no-print border-t border-slate-200/70 bg-white/75 px-4 py-4 pb-24 text-center text-xs text-slate-500 backdrop-blur-sm lg:pb-4">
+          <footer className="no-print lms-footer border-t px-4 py-4 pb-24 text-center text-xs backdrop-blur-sm lg:pb-4">
             {db.cmsConfig.footerText}
           </footer>
         </div>
@@ -222,7 +223,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
-            className="flex h-full w-72 max-w-[85vw] flex-col bg-white shadow-2xl"
+            className="lms-sidebar flex h-full w-72 max-w-[85vw] flex-col border-r shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4">
@@ -237,7 +238,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 </div>
                 <div>
                   <p className="text-sm font-extrabold text-slate-900">{db.cmsConfig.title}</p>
-                  <span className="text-[10px] font-bold uppercase text-indigo-700">
+                  <span className="lms-badge-primary inline-block rounded px-1.5 py-0.5 text-[10px] font-bold uppercase">
                     {roleBadge}
                   </span>
                 </div>
@@ -245,7 +246,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="rounded-xl p-1.5 text-slate-500 hover:bg-slate-100"
+                className="emboss-btn-soft rounded-xl p-1.5"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -263,9 +264,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                       setMobileMenuOpen(false);
                     }}
                     className={`flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm font-bold ${
-                      isActive
-                        ? 'emboss-btn-primary text-white'
-                        : 'text-slate-700 hover:bg-slate-100'
+                      isActive ? 'lms-menu-item-active' : 'lms-menu-item'
                     }`}
                   >
                     {item.icon}
@@ -273,7 +272,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                     {item.badge !== undefined && item.badge !== 0 && (
                       <span
                         className={`rounded-lg px-2 py-0.5 text-[11px] font-extrabold ${
-                          isActive ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'
+                          isActive
+                            ? 'bg-white/20 text-white lms-preserve-color'
+                            : 'bg-amber-100 text-amber-800'
                         }`}
                       >
                         {item.badge}
@@ -285,14 +286,14 @@ export const AppShell: React.FC<AppShellProps> = ({
             </nav>
 
             <div className="border-t border-slate-100 p-3">
-              <div className="mb-2.5 rounded-xl bg-slate-50 px-3 py-2">
+              <div className="emboss-inset mb-2.5 rounded-xl px-3 py-2">
                 <p className="truncate text-xs font-extrabold text-slate-900">{userTitle}</p>
                 <p className="truncate text-[11px] text-slate-500">{userSubtitle}</p>
               </div>
               <button
                 type="button"
                 onClick={logout}
-                className="emboss-btn-soft flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold text-rose-700"
+                className="emboss-btn-soft flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold text-rose-700 lms-preserve-color"
               >
                 <LogOut className="h-4 w-4" /> Keluar Sesi
               </button>
@@ -304,7 +305,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* Ergonomic Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Navigasi Bawah Mobile"
-        className="no-print fixed right-0 bottom-0 left-0 z-40 border-t border-slate-200/80 bg-white/95 px-2 py-1.5 shadow-[0_-8px_24px_-8px_rgba(15,23,42,0.12)] backdrop-blur-xl lg:hidden"
+        className="no-print lms-header fixed right-0 bottom-0 left-0 z-40 border-t px-2 py-1.5 shadow-[0_-8px_24px_-8px_rgba(15,23,42,0.12)] backdrop-blur-xl lg:hidden"
       >
         <div className="mx-auto flex max-w-md items-center justify-around gap-1">
           {mobileBottomItems.map((item) => {
@@ -315,7 +316,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 type="button"
                 onClick={() => onSelectNav(item.id)}
                 className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1.5 py-1.5 text-[10px] font-bold transition-all ${
-                  isActive ? 'text-indigo-800 bg-indigo-50/90' : 'text-slate-500'
+                  isActive ? 'lms-menu-item-active' : 'lms-menu-item'
                 }`}
               >
                 <span>{item.icon}</span>
@@ -327,7 +328,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1.5 py-1.5 text-[10px] font-bold text-slate-500"
+              className="lms-menu-item flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl px-1.5 py-1.5 text-[10px] font-bold"
             >
               <Menu className="h-5 w-5" />
               <span>Lainnya</span>

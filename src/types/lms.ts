@@ -166,8 +166,22 @@ export interface CmsColors {
   success: string;
   background: string;
   text: string;
+  mutedText?: string;
   gradFrom: string;
   gradTo: string;
+  sidebarBg?: string;
+  headerBg?: string;
+  cardBg?: string;
+  insetBg?: string;
+  borderColor?: string;
+  menuBoxBg?: string;
+  menuBoxText?: string;
+  menuActiveBg?: string;
+  menuActiveText?: string;
+  inputBg?: string;
+  inputText?: string;
+  inputBorder?: string;
+  buttonText?: string;
 }
 
 export interface CmsConfig {

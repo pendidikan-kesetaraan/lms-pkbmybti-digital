@@ -268,9 +268,7 @@ export const StudentDashboard: React.FC = () => {
                   type="button"
                   onClick={() => setSubMenu(tab.id)}
                   className={`flex items-center justify-center gap-2 rounded-2xl px-3 py-3 text-xs font-extrabold transition-all sm:text-sm ${
-                    active
-                      ? 'emboss-btn-primary text-white'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    active ? 'lms-menu-item-active' : 'lms-menu-item'
                   }`}
                 >
                   {tab.icon}

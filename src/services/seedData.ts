@@ -1,4 +1,4 @@
-import type { CmsConfig, LmsDatabase, StoredFileRef } from '../types/lms';
+import type { CmsColors, CmsConfig, LmsDatabase, StoredFileRef } from '../types/lms';
 
 const now = Date.now();
 const hoursFromNow = (h: number) => new Date(now + h * 3600 * 1000).toISOString();
@@ -22,6 +22,53 @@ function staticFile(
   };
 }
 
+export const DEFAULT_CMS_COLORS: Required<CmsColors> = {
+  primary: '#0F172A',
+  secondary: '#1E3A8A',
+  accent: '#D97706',
+  success: '#059669',
+  background: '#F8FAFC',
+  text: '#0F172A',
+  mutedText: '#64748B',
+  gradFrom: '#1E3A8A',
+  gradTo: '#312E81',
+  sidebarBg: '#FFFFFF',
+  headerBg: '#FFFFFF',
+  cardBg: '#FFFFFF',
+  insetBg: '#F1F5F9',
+  borderColor: '#CBD5E1',
+  menuBoxBg: '#F1F5F9',
+  menuBoxText: '#334155',
+  menuActiveBg: '#1E3A8A',
+  menuActiveText: '#FFFFFF',
+  inputBg: '#FFFFFF',
+  inputText: '#0F172A',
+  inputBorder: '#94A3B8',
+  buttonText: '#FFFFFF',
+};
+
+export function normalizeCmsColors(colors?: Partial<CmsColors> | null): Required<CmsColors> {
+  const c = colors || {};
+  return {
+    ...DEFAULT_CMS_COLORS,
+    ...c,
+    mutedText: c.mutedText || DEFAULT_CMS_COLORS.mutedText,
+    sidebarBg: c.sidebarBg || DEFAULT_CMS_COLORS.sidebarBg,
+    headerBg: c.headerBg || DEFAULT_CMS_COLORS.headerBg,
+    cardBg: c.cardBg || DEFAULT_CMS_COLORS.cardBg,
+    insetBg: c.insetBg || DEFAULT_CMS_COLORS.insetBg,
+    borderColor: c.borderColor || DEFAULT_CMS_COLORS.borderColor,
+    menuBoxBg: c.menuBoxBg || DEFAULT_CMS_COLORS.menuBoxBg,
+    menuBoxText: c.menuBoxText || DEFAULT_CMS_COLORS.menuBoxText,
+    menuActiveBg: c.menuActiveBg || c.secondary || DEFAULT_CMS_COLORS.menuActiveBg,
+    menuActiveText: c.menuActiveText || DEFAULT_CMS_COLORS.menuActiveText,
+    inputBg: c.inputBg || DEFAULT_CMS_COLORS.inputBg,
+    inputText: c.inputText || c.text || DEFAULT_CMS_COLORS.inputText,
+    inputBorder: c.inputBorder || DEFAULT_CMS_COLORS.inputBorder,
+    buttonText: c.buttonText || DEFAULT_CMS_COLORS.buttonText,
+  };
+}
+
 export const DEFAULT_CMS_CONFIG: CmsConfig = {
   title: 'LMS PKBM YBTI',
   subtitle: 'Pusat Kegiatan Belajar Masyarakat • Program Kesetaraan Paket A, Paket B & Paket C',
@@ -42,16 +89,7 @@ export const DEFAULT_CMS_CONFIG: CmsConfig = {
     adminCms: 'Website Customizer / CMS',
     guruMateri: 'Materi PDF & Video',
   },
-  colors: {
-    primary: '#0F172A',
-    secondary: '#1E3A8A',
-    accent: '#D97706',
-    success: '#059669',
-    background: '#F8FAFC',
-    text: '#0F172A',
-    gradFrom: '#1E3A8A',
-    gradTo: '#312E81',
-  },
+  colors: { ...DEFAULT_CMS_COLORS },
   backgrounds: {
     login: {
       image: staticFile(

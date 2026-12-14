@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import {
+  Cloud,
   Eye,
   GraduationCap,
   Image as ImageIcon,
   Palette,
   Plus,
   RotateCcw,
+  Save,
   Sparkles,
   Trash2,
   Type,
@@ -13,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { CmsColors, CmsMenuLabels, StoredFileRef } from '../../types/lms';
 import { useLms } from '../../context/LmsContext';
+import { normalizeCmsColors } from '../../services/seedData';
 import { saveFileToIndexedDb } from '../../services/storage/indexedDb';
 import { createId } from '../../utils/formatters';
 import { ResolvedImage } from '../shared/StopMotionUI';
@@ -20,7 +23,7 @@ import { ResolvedImage } from '../shared/StopMotionUI';
 type CmsTab = 'identitas' | 'warna' | 'background' | 'galeri';
 type BgPageKey = 'login' | 'siswa' | 'admin' | 'guru';
 
-const COLOR_PRESETS: { name: string; colors: CmsColors }[] = [
+const COLOR_PRESETS: { name: string; colors: Required<CmsColors> }[] = [
   {
     name: 'Royal Navy & Gold (Default)',
     colors: {
@@ -30,8 +33,22 @@ const COLOR_PRESETS: { name: string; colors: CmsColors }[] = [
       success: '#059669',
       background: '#F8FAFC',
       text: '#0F172A',
+      mutedText: '#64748B',
       gradFrom: '#1E3A8A',
       gradTo: '#312E81',
+      sidebarBg: '#FFFFFF',
+      headerBg: '#FFFFFF',
+      cardBg: '#FFFFFF',
+      insetBg: '#F1F5F9',
+      borderColor: '#CBD5E1',
+      menuBoxBg: '#F1F5F9',
+      menuBoxText: '#334155',
+      menuActiveBg: '#1E3A8A',
+      menuActiveText: '#FFFFFF',
+      inputBg: '#FFFFFF',
+      inputText: '#0F172A',
+      inputBorder: '#94A3B8',
+      buttonText: '#FFFFFF',
     },
   },
   {
@@ -41,10 +58,24 @@ const COLOR_PRESETS: { name: string; colors: CmsColors }[] = [
       secondary: '#047857',
       accent: '#D97706',
       success: '#10B981',
-      background: '#F4FBF8',
-      text: '#0F172A',
+      background: '#ECFDF5',
+      text: '#064E3B',
+      mutedText: '#3B6E5C',
       gradFrom: '#065F46',
       gradTo: '#0F766E',
+      sidebarBg: '#F0FDF9',
+      headerBg: '#FFFFFF',
+      cardBg: '#FFFFFF',
+      insetBg: '#D1FAE5',
+      borderColor: '#A7F3D0',
+      menuBoxBg: '#D1FAE5',
+      menuBoxText: '#065F46',
+      menuActiveBg: '#047857',
+      menuActiveText: '#FFFFFF',
+      inputBg: '#F8FFFC',
+      inputText: '#064E3B',
+      inputBorder: '#6EE7B7',
+      buttonText: '#FFFFFF',
     },
   },
   {
@@ -54,10 +85,24 @@ const COLOR_PRESETS: { name: string; colors: CmsColors }[] = [
       secondary: '#991B1B',
       accent: '#CA8A04',
       success: '#059669',
-      background: '#FDFBF9',
-      text: '#1C1917',
+      background: '#FEF2F2',
+      text: '#450A0A',
+      mutedText: '#7F1D1D',
       gradFrom: '#7F1D1D',
       gradTo: '#9A3412',
+      sidebarBg: '#FFF7F7',
+      headerBg: '#FFFFFF',
+      cardBg: '#FFFFFF',
+      insetBg: '#FEE2E2',
+      borderColor: '#FECACA',
+      menuBoxBg: '#FEE2E2',
+      menuBoxText: '#7F1D1D',
+      menuActiveBg: '#991B1B',
+      menuActiveText: '#FFFFFF',
+      inputBg: '#FFFBFB',
+      inputText: '#450A0A',
+      inputBorder: '#FCA5A5',
+      buttonText: '#FFFFFF',
     },
   },
   {
@@ -67,19 +112,61 @@ const COLOR_PRESETS: { name: string; colors: CmsColors }[] = [
       secondary: '#0369A1',
       accent: '#EA580C',
       success: '#059669',
-      background: '#F5FAFF',
-      text: '#0F172A',
+      background: '#F0F9FF',
+      text: '#0C4A6E',
+      mutedText: '#475569',
       gradFrom: '#075985',
       gradTo: '#1D4ED8',
+      sidebarBg: '#F8FDFF',
+      headerBg: '#FFFFFF',
+      cardBg: '#FFFFFF',
+      insetBg: '#E0F2FE',
+      borderColor: '#BAE6FD',
+      menuBoxBg: '#E0F2FE',
+      menuBoxText: '#075985',
+      menuActiveBg: '#0284C7',
+      menuActiveText: '#FFFFFF',
+      inputBg: '#FFFFFF',
+      inputText: '#0C4A6E',
+      inputBorder: '#7DD3FC',
+      buttonText: '#FFFFFF',
+    },
+  },
+  {
+    name: 'Midnight Dark Slate',
+    colors: {
+      primary: '#F8FAFC',
+      secondary: '#38BDF8',
+      accent: '#F59E0B',
+      success: '#34D399',
+      background: '#0B1120',
+      text: '#F1F5F9',
+      mutedText: '#94A3B8',
+      gradFrom: '#1D4ED8',
+      gradTo: '#4F46E5',
+      sidebarBg: '#0F172A',
+      headerBg: '#0F172A',
+      cardBg: '#1E293B',
+      insetBg: '#0F172A',
+      borderColor: '#334155',
+      menuBoxBg: '#1E293B',
+      menuBoxText: '#CBD5E1',
+      menuActiveBg: '#2563EB',
+      menuActiveText: '#FFFFFF',
+      inputBg: '#0F172A',
+      inputText: '#F8FAFC',
+      inputBorder: '#475569',
+      buttonText: '#FFFFFF',
     },
   },
 ];
 
 export const AdminCmsCustomizer: React.FC = () => {
-  const { db, updateCms, resetCmsToDefault, pushToast } = useLms();
+  const { db, syncStatus, updateCms, saveCmsNow, resetCmsToDefault, pushToast } = useLms();
   const cms = db.cmsConfig;
+  const activeColors = normalizeCmsColors(cms.colors);
 
-  const [activeTab, setActiveTab] = useState<CmsTab>('identitas');
+  const [activeTab, setActiveTab] = useState<CmsTab>('warna');
   const [logoUrlInput, setLogoUrlInput] = useState('');
   const [bgUrlInputs, setBgUrlInputs] = useState<Record<BgPageKey, string>>({
     login: '',
@@ -229,6 +316,27 @@ export const AdminCmsCustomizer: React.FC = () => {
     pushToast({ type: 'success', title: 'Item Galeri / Banner berhasil ditambahkan!' });
   };
 
+  const handleUpdateColor = (key: keyof Required<CmsColors>, value: string) => {
+    updateCms((prev) => ({
+      ...prev,
+      colors: {
+        ...normalizeCmsColors(prev.colors),
+        [key]: value,
+      },
+    }));
+  };
+
+  const handleForceCloudSync = async () => {
+    const ok = await saveCmsNow();
+    if (ok) {
+      pushToast({
+        type: 'success',
+        title: 'Seluruh tampilan CMS tersinkron ke Cloud!',
+        description: 'Perubahan langsung aktif di Dashboard Admin, Guru, Siswa, dan Halaman Login.',
+      });
+    }
+  };
+
   const menuLabelEntries: [keyof CmsMenuLabels, string][] = [
     ['siswaProfil', 'Menu Siswa 1 (Profil)'],
     ['siswaRuangBelajar', 'Menu Siswa 2 (Ruang Belajar)'],
@@ -243,15 +351,57 @@ export const AdminCmsCustomizer: React.FC = () => {
     ['guruMateri', 'Menu Guru: Materi'],
   ];
 
-  const colorFields: [keyof CmsColors, string][] = [
-    ['primary', 'Primary (Utama)'],
-    ['secondary', 'Secondary (Aksen Utama)'],
-    ['accent', 'Accent (Highlight/Gold)'],
-    ['success', 'Success (Emerald)'],
-    ['background', 'Latar Belakang'],
-    ['text', 'Teks Utama'],
-    ['gradFrom', 'Gradasi Awal'],
-    ['gradTo', 'Gradasi Akhir'],
+  const colorSections: {
+    title: string;
+    desc: string;
+    fields: [keyof Required<CmsColors>, string][];
+  }[] = [
+    {
+      title: '1. Background, Sidebar, Header & Kotak Konten (Card)',
+      desc: 'Atur warna dasar halaman, panel sidebar, topbar/footer, kotak kartu, dan sub-kotak.',
+      fields: [
+        ['background', 'Background Halaman'],
+        ['sidebarBg', 'Background Sidebar & Drawer'],
+        ['headerBg', 'Background Header & Footer'],
+        ['cardBg', 'Background Kotak Card / Panel'],
+        ['insetBg', 'Background Sub-Kotak / Tabel'],
+        ['borderColor', 'Warna Garis & Border Kotak'],
+      ],
+    },
+    {
+      title: '2. Kotak Menu, Tab & Navigasi',
+      desc: 'Atur warna kotak menu saat tidak aktif dan saat dipilih (aktif) di Admin, Guru, & Siswa.',
+      fields: [
+        ['menuBoxBg', 'Background Kotak Menu / Tab'],
+        ['menuBoxText', 'Warna Teks Menu / Tab'],
+        ['menuActiveBg', 'Background Menu / Tab Aktif'],
+        ['menuActiveText', 'Warna Teks Menu Aktif'],
+      ],
+    },
+    {
+      title: '3. Box Field / Kotak Input & Form',
+      desc: 'Atur warna latar belakang, teks, dan garis pinggir seluruh kotak input, dropdown, dan textarea.',
+      fields: [
+        ['inputBg', 'Background Box Field / Input'],
+        ['inputText', 'Warna Teks di Box Field'],
+        ['inputBorder', 'Warna Border Box Field'],
+      ],
+    },
+    {
+      title: '4. Tombol, Gradasi Banner, Aksen & Teks',
+      desc: 'Atur warna gradasi hero/tombol utama, warna aksen, status sukses, serta warna teks.',
+      fields: [
+        ['gradFrom', 'Gradasi Awal (Hero & Tombol)'],
+        ['gradTo', 'Gradasi Akhir (Hero & Tombol)'],
+        ['buttonText', 'Warna Teks Tombol Utama/Aksen'],
+        ['secondary', 'Aksen Utama & Badge/Link'],
+        ['accent', 'Accent / Highlight'],
+        ['success', 'Success / Status Aktif'],
+        ['primary', 'Primary (Elemen Utama)'],
+        ['text', 'Warna Teks Utama'],
+        ['mutedText', 'Warna Teks Sekunder / Deskripsi'],
+      ],
+    },
   ];
 
   const bgPages: { key: BgPageKey; label: string; desc: string }[] = [
@@ -265,13 +415,13 @@ export const AdminCmsCustomizer: React.FC = () => {
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 animate-stop-motion-enter">
       {/* Left Editor Column (8 cols) */}
       <div className="space-y-5 xl:col-span-8">
-        {/* Top Bar + Reset Default */}
+        {/* Top Bar + Sync & Reset Default */}
         <div className="emboss-card flex flex-wrap items-center justify-between gap-3 rounded-3xl p-4">
           <div className="flex flex-wrap gap-1.5">
             {(
               [
+                ['warna', 'Warna Semua Elemen', <Palette key="w" className="h-4 w-4" />],
                 ['identitas', 'Identitas, Logo & Menu', <Type key="i" className="h-4 w-4" />],
-                ['warna', 'Palet Warna & Gradasi', <Palette key="w" className="h-4 w-4" />],
                 ['background', 'Background Per Halaman', <ImageIcon key="b" className="h-4 w-4" />],
                 ['galeri', 'Galeri & Banner', <Sparkles key="g" className="h-4 w-4" />],
               ] as const
@@ -281,9 +431,7 @@ export const AdminCmsCustomizer: React.FC = () => {
                 type="button"
                 onClick={() => setActiveTab(id)}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-all ${
-                  activeTab === id
-                    ? 'emboss-btn-primary text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  activeTab === id ? 'lms-menu-item-active' : 'lms-menu-item'
                 }`}
               >
                 {icon}
@@ -292,25 +440,35 @@ export const AdminCmsCustomizer: React.FC = () => {
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              if (
-                window.confirm(
-                  'Kembalikan seluruh pengaturan tampilan CMS (warna, teks, logo, background, galeri) ke default?'
-                )
-              ) {
-                resetCmsToDefault();
-                pushToast({
-                  type: 'info',
-                  title: 'Tampilan CMS berhasil di-reset ke Default!',
-                });
-              }
-            }}
-            className="emboss-btn-soft inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-rose-700"
-          >
-            <RotateCcw className="h-3.5 w-3.5" /> Reset ke Default
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleForceCloudSync()}
+              className="emboss-btn-primary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold"
+            >
+              <Save className="h-3.5 w-3.5" />
+              {syncStatus === 'syncing' ? 'Menyimpan...' : 'Simpan & Terapkan'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (
+                  window.confirm(
+                    'Kembalikan seluruh pengaturan tampilan CMS (warna, teks, logo, background, galeri) ke default?'
+                  )
+                ) {
+                  resetCmsToDefault();
+                  pushToast({
+                    type: 'info',
+                    title: 'Tampilan CMS berhasil di-reset ke Default!',
+                  });
+                }
+              }}
+              className="emboss-btn-soft inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-rose-700 lms-preserve-color"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Reset Default
+            </button>
+          </div>
         </div>
 
         {/* === TAB 1: IDENTITAS, LOGO & LABEL MENU === */}
@@ -451,13 +609,28 @@ export const AdminCmsCustomizer: React.FC = () => {
           </div>
         )}
 
-        {/* === TAB 2: PALET WARNA & GRADASI === */}
+        {/* === TAB 2: PALET WARNA SEMUA ELEMEN === */}
         {activeTab === 'warna' && (
-          <div className="emboss-card rounded-3xl p-5 sm:p-6 space-y-5">
-            <div>
-              <h3 className="text-base font-extrabold text-slate-900">
-                Preset Tema Instan (1-Klik)
-              </h3>
+          <div className="space-y-5">
+            <div className="emboss-card rounded-3xl p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    Preset Tema Lengkap (1-Klik)
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Mengubah seluruh warna di Login, Admin, Guru, dan Siswa secara instan & otomatis sinkron ke Cloud.
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                  <Cloud className="h-3.5 w-3.5" />
+                  {syncStatus === 'synced'
+                    ? 'Tersinkron ke Semua Dashboard'
+                    : syncStatus === 'syncing'
+                      ? 'Menyinkronkan...'
+                      : 'Offline'}
+                </span>
+              </div>
               <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {COLOR_PRESETS.map((preset) => (
                   <button
@@ -467,24 +640,22 @@ export const AdminCmsCustomizer: React.FC = () => {
                       updateCms((prev) => ({ ...prev, colors: { ...preset.colors } }));
                       pushToast({
                         type: 'success',
-                        title: `Tema "${preset.name}" diterapkan!`,
+                        title: `Tema "${preset.name}" diterapkan ke semua dashboard!`,
                       });
                     }}
                     className="emboss-btn-soft flex items-center justify-between rounded-2xl p-3 text-left"
                   >
-                    <span className="text-xs font-extrabold text-slate-800">
-                      {preset.name}
-                    </span>
+                    <span className="text-xs font-extrabold">{preset.name}</span>
                     <div className="flex gap-1">
                       {[
-                        preset.colors.gradFrom,
-                        preset.colors.gradTo,
+                        preset.colors.background,
+                        preset.colors.cardBg,
+                        preset.colors.menuActiveBg,
                         preset.colors.accent,
-                        preset.colors.success,
                       ].map((hex, i) => (
                         <span
                           key={i}
-                          className="h-5 w-5 rounded-lg border border-white shadow-xs"
+                          className="lms-preserve-color h-5 w-5 rounded-lg border border-slate-300 shadow-xs"
                           style={{ backgroundColor: hex }}
                         />
                       ))}
@@ -494,50 +665,47 @@ export const AdminCmsCustomizer: React.FC = () => {
               </div>
             </div>
 
-            <div className="border-t border-slate-100 pt-5">
-              <h3 className="mb-3 text-base font-extrabold text-slate-900">
-                Pengaturan Warna Detail (Real-Time)
-              </h3>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {colorFields.map(([key, label]) => (
-                  <div
-                    key={key}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/80 p-3"
-                  >
-                    <div>
-                      <p className="text-xs font-extrabold text-slate-800">{label}</p>
-                      <p className="font-mono text-[11px] uppercase text-slate-500">
-                        {cms.colors[key]}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={cms.colors[key]}
-                        onChange={(e) =>
-                          updateCms((prev) => ({
-                            ...prev,
-                            colors: { ...prev.colors, [key]: e.target.value },
-                          }))
-                        }
-                        className="h-9 w-11 cursor-pointer rounded-xl border border-slate-200 bg-transparent p-0.5"
-                      />
-                      <input
-                        type="text"
-                        value={cms.colors[key]}
-                        onChange={(e) =>
-                          updateCms((prev) => ({
-                            ...prev,
-                            colors: { ...prev.colors, [key]: e.target.value },
-                          }))
-                        }
-                        className="emboss-input w-24 rounded-xl px-2.5 py-1.5 font-mono text-xs uppercase"
-                      />
-                    </div>
-                  </div>
-                ))}
+            {colorSections.map((section) => (
+              <div key={section.title} className="emboss-card rounded-3xl p-5 sm:p-6">
+                <div className="mb-4 border-b border-slate-100 pb-3">
+                  <h3 className="text-sm font-extrabold text-slate-900 sm:text-base">
+                    {section.title}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">{section.desc}</p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  {section.fields.map(([key, label]) => {
+                    const hexVal = activeColors[key];
+                    return (
+                      <div
+                        key={key}
+                        className="emboss-inset flex items-center justify-between gap-3 rounded-2xl p-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-extrabold text-slate-800">{label}</p>
+                          <p className="font-mono text-[11px] uppercase text-slate-500">{hexVal}</p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <input
+                            type="color"
+                            value={/^#[0-9a-fA-F]{6}$/.test(hexVal) ? hexVal : '#1e3a8a'}
+                            onChange={(e) => handleUpdateColor(key, e.target.value)}
+                            className="lms-preserve-color h-9 w-11 cursor-pointer rounded-xl border border-slate-300 bg-transparent p-0.5"
+                          />
+                          <input
+                            type="text"
+                            value={hexVal}
+                            onChange={(e) => handleUpdateColor(key, e.target.value)}
+                            className="emboss-input w-24 rounded-xl px-2.5 py-1.5 font-mono text-xs uppercase"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            ))}
           </div>
         )}
 
@@ -857,8 +1025,12 @@ export const AdminCmsCustomizer: React.FC = () => {
 
           {/* Miniature Rendered Portal */}
           <div
-            className="relative overflow-hidden rounded-2xl border border-slate-200 p-4 shadow-inner transition-colors"
-            style={{ backgroundColor: cms.colors.background, color: cms.colors.text }}
+            className="lms-preserve-color relative overflow-hidden rounded-2xl border p-3.5 shadow-inner transition-colors"
+            style={{
+              backgroundColor: activeColors.background,
+              color: activeColors.text,
+              borderColor: activeColors.borderColor,
+            }}
           >
             {/* Preview Login Background */}
             {cms.backgrounds.login.image && (
@@ -871,17 +1043,23 @@ export const AdminCmsCustomizer: React.FC = () => {
                 <div
                   className="absolute inset-0"
                   style={{
-                    backgroundColor: cms.colors.background,
+                    backgroundColor: activeColors.background,
                     opacity: Math.max(0.15, 1 - cms.backgrounds.login.opacity / 100),
                   }}
                 />
               </div>
             )}
 
-            <div className="relative z-10 space-y-3">
-              {/* Brand header preview */}
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white bg-white shadow-sm">
+            <div className="relative z-10 space-y-2.5">
+              {/* Mini Header */}
+              <div
+                className="lms-preserve-color flex items-center gap-2.5 rounded-xl border p-2.5"
+                style={{
+                  backgroundColor: activeColors.headerBg,
+                  borderColor: activeColors.borderColor,
+                }}
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                   <ResolvedImage
                     fileRef={cms.logo}
                     alt="Preview Logo"
@@ -890,57 +1068,136 @@ export const AdminCmsCustomizer: React.FC = () => {
                   />
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-extrabold">{cms.title}</p>
-                  <p className="truncate text-[10px] opacity-75">{cms.subtitle}</p>
+                  <p
+                    className="lms-preserve-color truncate text-xs font-extrabold"
+                    style={{ color: activeColors.text }}
+                  >
+                    {cms.title}
+                  </p>
+                  <p
+                    className="lms-preserve-color truncate text-[10px]"
+                    style={{ color: activeColors.mutedText }}
+                  >
+                    {cms.subtitle}
+                  </p>
                 </div>
               </div>
 
               {/* Hero Gradient Preview */}
               <div
-                className="rounded-2xl p-3.5 text-white shadow-md"
+                className="lms-preserve-color rounded-2xl p-3 shadow-md"
                 style={{
-                  background: `linear-gradient(135deg, ${cms.colors.gradFrom}, ${cms.colors.gradTo})`,
+                  background: `linear-gradient(135deg, ${activeColors.gradFrom}, ${activeColors.gradTo})`,
+                  color: activeColors.buttonText,
                 }}
               >
-                <p className="text-[11px] font-bold opacity-90">Sambutan Portal</p>
-                <p className="mt-1 line-clamp-3 text-[11px] leading-relaxed opacity-95">
+                <p className="lms-preserve-color text-[11px] font-bold opacity-90">
+                  Banner Dashboard Siswa & Guru
+                </p>
+                <p className="lms-preserve-color mt-1 line-clamp-2 text-[10px] leading-relaxed opacity-95">
                   {cms.welcomeText}
                 </p>
-                <div className="mt-2.5 flex gap-2">
+                <div className="mt-2 flex gap-1.5">
                   <span
-                    className="rounded-lg px-2.5 py-1 text-[10px] font-extrabold text-white"
-                    style={{ backgroundColor: cms.colors.accent }}
+                    className="lms-preserve-color rounded-lg px-2 py-0.5 text-[10px] font-extrabold"
+                    style={{
+                      backgroundColor: activeColors.accent,
+                      color: activeColors.buttonText,
+                    }}
                   >
                     Tombol Aksen
                   </span>
                   <span
-                    className="rounded-lg px-2.5 py-1 text-[10px] font-extrabold text-white"
-                    style={{ backgroundColor: cms.colors.success }}
+                    className="lms-preserve-color rounded-lg px-2 py-0.5 text-[10px] font-extrabold"
+                    style={{
+                      backgroundColor: activeColors.success,
+                      color: activeColors.buttonText,
+                    }}
                   >
                     Status Aktif
                   </span>
                 </div>
               </div>
 
-              {/* Mini Menu Preview */}
-              <div className="rounded-xl bg-white/90 p-2.5 text-[11px] shadow-xs">
-                <p className="mb-1.5 text-[10px] font-bold uppercase text-slate-400">
-                  Preview Label Menu Siswa
+              {/* Mini Sidebar + Menu Boxes Preview */}
+              <div
+                className="lms-preserve-color rounded-xl border p-2.5 text-[11px]"
+                style={{
+                  backgroundColor: activeColors.sidebarBg,
+                  borderColor: activeColors.borderColor,
+                }}
+              >
+                <p
+                  className="lms-preserve-color mb-1.5 text-[10px] font-bold uppercase"
+                  style={{ color: activeColors.mutedText }}
+                >
+                  Preview Sidebar & Kotak Menu
                 </p>
                 <div className="flex gap-1.5">
                   <span
-                    className="flex-1 truncate rounded-lg px-2 py-1 text-center font-bold text-white"
-                    style={{ backgroundColor: cms.colors.secondary }}
+                    className="lms-preserve-color flex-1 truncate rounded-lg px-2 py-1.5 text-center font-bold"
+                    style={{
+                      backgroundColor: activeColors.menuActiveBg,
+                      color: activeColors.menuActiveText,
+                    }}
+                  >
+                    {cms.menuLabels.siswaRuangBelajar}
+                  </span>
+                  <span
+                    className="lms-preserve-color flex-1 truncate rounded-lg border px-2 py-1.5 text-center font-bold"
+                    style={{
+                      backgroundColor: activeColors.menuBoxBg,
+                      color: activeColors.menuBoxText,
+                      borderColor: activeColors.borderColor,
+                    }}
                   >
                     {cms.menuLabels.siswaProfil}
-                  </span>
-                  <span className="flex-1 truncate rounded-lg bg-slate-100 px-2 py-1 text-center font-bold text-slate-700">
-                    {cms.menuLabels.siswaRuangBelajar}
                   </span>
                 </div>
               </div>
 
-              <p className="pt-1 text-center text-[10px] opacity-70">{cms.footerText}</p>
+              {/* Mini Card + Box Field Preview */}
+              <div
+                className="lms-preserve-color rounded-xl border p-2.5 space-y-2"
+                style={{
+                  backgroundColor: activeColors.cardBg,
+                  borderColor: activeColors.borderColor,
+                }}
+              >
+                <p
+                  className="lms-preserve-color text-[10px] font-bold"
+                  style={{ color: activeColors.text }}
+                >
+                  Preview Kotak Card & Box Field Input
+                </p>
+                <div
+                  className="lms-preserve-color rounded-lg border px-2.5 py-1.5 text-[10px]"
+                  style={{
+                    backgroundColor: activeColors.inputBg,
+                    color: activeColors.inputText,
+                    borderColor: activeColors.inputBorder,
+                  }}
+                >
+                  Contoh kotak input / field pencarian...
+                </div>
+                <div
+                  className="lms-preserve-color rounded-lg border px-2.5 py-1.5 text-[10px]"
+                  style={{
+                    backgroundColor: activeColors.insetBg,
+                    color: activeColors.mutedText,
+                    borderColor: activeColors.borderColor,
+                  }}
+                >
+                  Sub-kotak / panel informasi inset
+                </div>
+              </div>
+
+              <p
+                className="lms-preserve-color pt-0.5 text-center text-[10px]"
+                style={{ color: activeColors.mutedText }}
+              >
+                {cms.footerText}
+              </p>
             </div>
           </div>
         </div>

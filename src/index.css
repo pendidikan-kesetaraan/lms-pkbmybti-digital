@@ -7,8 +7,22 @@
   --lms-success: #059669;
   --lms-bg: #f8fafc;
   --lms-text: #0f172a;
+  --lms-text-muted: #64748b;
   --lms-grad-from: #1e3a8a;
   --lms-grad-to: #312e81;
+  --lms-sidebar-bg: #ffffff;
+  --lms-header-bg: #ffffff;
+  --lms-card-bg: #ffffff;
+  --lms-inset-bg: #f1f5f9;
+  --lms-border: #cbd5e1;
+  --lms-menu-box-bg: #f1f5f9;
+  --lms-menu-box-text: #334155;
+  --lms-menu-active-bg: #1e3a8a;
+  --lms-menu-active-text: #ffffff;
+  --lms-input-bg: #ffffff;
+  --lms-input-text: #0f172a;
+  --lms-input-border: #94a3b8;
+  --lms-btn-text: #ffffff;
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
@@ -30,64 +44,136 @@
 }
 
 /* ============================================================
+   DYNAMIC SHELL & MENU ELEMENTS (100% CMS THEMEABLE)
+   ============================================================ */
+.lms-sidebar {
+  background-color: color-mix(in srgb, var(--lms-sidebar-bg) 95%, transparent);
+  border-color: var(--lms-border);
+  color: var(--lms-text);
+}
+
+.lms-header {
+  background-color: color-mix(in srgb, var(--lms-header-bg) 92%, transparent);
+  border-color: var(--lms-border);
+  color: var(--lms-text);
+}
+
+.lms-footer {
+  background-color: color-mix(in srgb, var(--lms-header-bg) 88%, transparent);
+  border-color: var(--lms-border);
+  color: var(--lms-text-muted);
+}
+
+.lms-menu-item {
+  background-color: var(--lms-menu-box-bg);
+  color: var(--lms-menu-box-text);
+  border: 1px solid color-mix(in srgb, var(--lms-border) 60%, transparent);
+  transition: transform 140ms ease, background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.lms-menu-item:hover {
+  background-color: color-mix(in srgb, var(--lms-menu-active-bg) 16%, var(--lms-menu-box-bg));
+  color: var(--lms-text);
+}
+
+.lms-menu-item-active {
+  background: linear-gradient(
+    145deg,
+    var(--lms-menu-active-bg) 0%,
+    color-mix(in srgb, var(--lms-menu-active-bg) 78%, var(--lms-grad-to)) 100%
+  );
+  color: var(--lms-menu-active-text) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.2),
+    0 8px 18px -6px color-mix(in srgb, var(--lms-menu-active-bg) 55%, rgba(15, 23, 42, 0.35));
+}
+
+.lms-badge-primary {
+  background-color: color-mix(in srgb, var(--lms-secondary) 14%, var(--lms-card-bg));
+  color: var(--lms-secondary);
+  border: 1px solid color-mix(in srgb, var(--lms-secondary) 28%, transparent);
+}
+
+/* ============================================================
    3D EMBOSS / SOFT NEUMORPHISM & GLASSMORPHISM SURFACES
    ============================================================ */
 .emboss-card {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--lms-card-bg) 97%, #ffffff) 0%,
+    color-mix(in srgb, var(--lms-card-bg) 94%, var(--lms-inset-bg)) 100%
+  );
+  color: var(--lms-text);
+  border: 1px solid var(--lms-border);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.95) inset,
-    0 -2px 0 rgba(15, 23, 42, 0.04) inset,
+    0 1px 0 color-mix(in srgb, var(--lms-card-bg) 80%, #ffffff) inset,
+    0 -2px 0 rgba(15, 23, 42, 0.05) inset,
     0 10px 28px -8px rgba(15, 23, 42, 0.10),
     0 3px 8px -2px rgba(15, 23, 42, 0.06);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease;
 }
 
 .emboss-card-interactive:hover {
   transform: translateY(-3px);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.98) inset,
-    0 -3px 0 rgba(15, 23, 42, 0.06) inset,
+    0 1px 0 color-mix(in srgb, var(--lms-card-bg) 85%, #ffffff) inset,
+    0 -3px 0 rgba(15, 23, 42, 0.07) inset,
     0 18px 36px -10px rgba(15, 23, 42, 0.15),
     0 6px 14px -4px rgba(15, 23, 42, 0.08);
 }
 
 .emboss-inset {
-  background: linear-gradient(180deg, #f1f5f9 0%, #f8fafc 100%);
-  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: var(--lms-inset-bg);
+  color: var(--lms-text);
+  border: 1px solid var(--lms-border);
   box-shadow:
     inset 0 2px 5px rgba(15, 23, 42, 0.07),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.9);
+    inset 0 -1px 0 color-mix(in srgb, var(--lms-card-bg) 60%, transparent);
 }
 
 .emboss-input {
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(148, 163, 184, 0.42);
+  background: var(--lms-input-bg);
+  color: var(--lms-input-text);
+  border: 1.5px solid var(--lms-input-border);
   box-shadow:
-    inset 0 2px 4px rgba(15, 23, 42, 0.04),
-    0 1px 0 rgba(255, 255, 255, 0.9);
-  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+    inset 0 2px 4px rgba(15, 23, 42, 0.05),
+    0 1px 0 color-mix(in srgb, var(--lms-card-bg) 70%, transparent);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.emboss-input::placeholder {
+  color: color-mix(in srgb, var(--lms-input-text) 52%, transparent);
+}
+
+.emboss-input option {
+  background-color: var(--lms-input-bg);
+  color: var(--lms-input-text);
 }
 
 .emboss-input:focus {
   outline: none;
-  background: #ffffff;
+  background: var(--lms-input-bg);
   border-color: var(--lms-secondary);
   box-shadow:
-    0 0 0 3px color-mix(in srgb, var(--lms-secondary) 16%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--lms-secondary) 22%, transparent),
     inset 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .hero-gradient {
   background: linear-gradient(135deg, var(--lms-grad-from) 0%, var(--lms-grad-to) 100%);
+  color: var(--lms-btn-text);
 }
 
 .emboss-btn-primary {
   background: linear-gradient(145deg, var(--lms-grad-from) 0%, var(--lms-grad-to) 100%);
-  color: #ffffff;
+  color: var(--lms-btn-text);
   border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.35),
@@ -116,7 +202,7 @@
 
 .emboss-btn-accent {
   background: linear-gradient(145deg, color-mix(in srgb, var(--lms-accent) 92%, #ffffff) 0%, var(--lms-accent) 100%);
-  color: #ffffff;
+  color: var(--lms-btn-text);
   border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.4),
@@ -135,11 +221,15 @@
 }
 
 .emboss-btn-soft {
-  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
-  color: var(--lms-text);
-  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--lms-menu-box-bg) 92%, #ffffff) 0%,
+    var(--lms-menu-box-bg) 100%
+  );
+  color: var(--lms-menu-box-text);
+  border: 1px solid var(--lms-border);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 1px 0 color-mix(in srgb, var(--lms-card-bg) 60%, transparent),
     inset 0 -2px 0 rgba(15, 23, 42, 0.06),
     0 4px 10px -3px rgba(15, 23, 42, 0.08);
   transition: transform 140ms steps(3, end), box-shadow 140ms ease, background 140ms ease;
@@ -147,9 +237,9 @@
 
 .emboss-btn-soft:hover:not(:disabled) {
   transform: translateY(-1.5px);
-  background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+  filter: brightness(0.97);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 1px 0 color-mix(in srgb, var(--lms-card-bg) 70%, transparent),
     inset 0 -2px 0 rgba(15, 23, 42, 0.08),
     0 8px 16px -4px rgba(15, 23, 42, 0.12);
 }
@@ -160,13 +250,112 @@
 }
 
 .glass-panel {
-  background: rgba(255, 255, 255, 0.82);
+  background: color-mix(in srgb, var(--lms-card-bg) 88%, transparent);
+  color: var(--lms-text);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--lms-border);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 1px 0 color-mix(in srgb, var(--lms-card-bg) 70%, #ffffff) inset,
     0 12px 32px -12px rgba(15, 23, 42, 0.12);
+}
+
+/* ============================================================
+   GLOBAL CMS ELEMENT COLOR OVERRIDES (ALL DASHBOARDS & FORMS)
+   Ensures every card, box field, menu tab, border, badge, and text
+   reflects CMS colors live across Login, Admin, Guru, and Siswa.
+   ============================================================ */
+.lms-app-root :where(.text-slate-900, .text-slate-800, .text-slate-700):not(.lms-preserve-color) {
+  color: var(--lms-text);
+}
+
+.lms-app-root :where(.text-slate-600, .text-slate-500, .text-slate-400):not(.lms-preserve-color) {
+  color: var(--lms-text-muted);
+}
+
+.lms-app-root :where(.bg-white, .bg-white\/95, .bg-white\/90, .bg-white\/88, .bg-white\/85, .bg-white\/80, .bg-white\/75):not(.lms-preserve-color) {
+  background-color: var(--lms-card-bg);
+}
+
+.lms-app-root :where(.bg-slate-50, .bg-slate-50\/90, .bg-slate-50\/80, .bg-slate-50\/70, .bg-slate-100, .bg-slate-100\/90):not(.lms-preserve-color) {
+  background-color: var(--lms-inset-bg);
+}
+
+.lms-app-root :where(.border-slate-100, .border-slate-200, .border-slate-200\/80, .border-slate-200\/75, .border-slate-200\/70, .border-slate-200\/60, .border-slate-300):not(.lms-preserve-color) {
+  border-color: var(--lms-border);
+}
+
+.lms-app-root :where(.divide-slate-100, .divide-slate-200) > :not(:first-child) {
+  border-color: var(--lms-border);
+}
+
+.lms-app-root :where(.bg-indigo-50, .bg-indigo-50\/90, .bg-indigo-50\/80, .bg-indigo-50\/70, .bg-indigo-100):not(.lms-preserve-color) {
+  background-color: color-mix(in srgb, var(--lms-secondary) 14%, var(--lms-card-bg));
+}
+
+.lms-app-root :where(.border-indigo-200, .border-indigo-200\/80, .border-indigo-200\/70, .border-indigo-300):not(.lms-preserve-color) {
+  border-color: color-mix(in srgb, var(--lms-secondary) 35%, var(--lms-border));
+}
+
+.lms-app-root :where(.text-indigo-900, .text-indigo-800, .text-indigo-700, .text-indigo-600):not(.lms-preserve-color) {
+  color: var(--lms-secondary);
+}
+
+.lms-app-root :where(.bg-amber-600, .bg-amber-500):not(.lms-preserve-color) {
+  background-color: var(--lms-accent);
+  color: var(--lms-btn-text);
+}
+
+.lms-app-root :where(.bg-amber-100, .bg-amber-50):not(.lms-preserve-color) {
+  background-color: color-mix(in srgb, var(--lms-accent) 16%, var(--lms-card-bg));
+}
+
+.lms-app-root :where(.text-amber-900, .text-amber-800, .text-amber-700, .text-amber-600):not(.lms-preserve-color) {
+  color: var(--lms-accent);
+}
+
+.lms-app-root :where(.bg-emerald-600, .bg-emerald-500):not(.lms-preserve-color) {
+  background-color: var(--lms-success);
+  color: var(--lms-btn-text);
+}
+
+.lms-app-root :where(.bg-emerald-100, .bg-emerald-50, .bg-emerald-50\/90):not(.lms-preserve-color) {
+  background-color: color-mix(in srgb, var(--lms-success) 15%, var(--lms-card-bg));
+}
+
+.lms-app-root :where(.text-emerald-900, .text-emerald-800, .text-emerald-700, .text-emerald-600):not(.lms-preserve-color) {
+  color: var(--lms-success);
+}
+
+/* Keep white/button text legible inside gradient hero banners & active buttons */
+.lms-app-root :where(.hero-gradient, .emboss-btn-primary, .emboss-btn-accent, .lms-menu-item-active) {
+  color: var(--lms-btn-text);
+}
+
+.lms-app-root :where(.hero-gradient, .emboss-btn-primary, .emboss-btn-accent) :where(h1, h2, h3, h4, p, span):not(.lms-preserve-color) {
+  color: inherit;
+}
+
+.lms-app-root .lms-menu-item-active :where(span, svg) {
+  color: var(--lms-menu-active-text);
+}
+
+/* Style ALL box input fields across the entire app */
+.lms-app-root :where(
+  input:not([type="color"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea
+):not(.lms-preserve-color) {
+  background-color: var(--lms-input-bg);
+  color: var(--lms-input-text);
+  border-color: var(--lms-input-border);
+}
+
+/* Inactive pill / tab / menu buttons inside cards */
+.lms-app-root button:where(.bg-slate-100, .bg-white):not(.emboss-btn-primary):not(.emboss-btn-accent):not(.lms-menu-item-active):not(.lms-preserve-color) {
+  background-color: var(--lms-menu-box-bg);
+  color: var(--lms-menu-box-text);
+  border-color: var(--lms-border);
 }
 
 /* ============================================================
