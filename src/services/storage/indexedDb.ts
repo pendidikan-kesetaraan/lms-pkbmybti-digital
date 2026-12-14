@@ -1,5 +1,6 @@
 import type { StoredFileRef } from '../../types/lms';
 import { createId } from '../../utils/formatters';
+import { supabase, SUPABASE_STORAGE_BUCKET } from '../supabaseClient';
 
 const DB_NAME = 'lms_pkbm_ybti_files_db';
 const DB_VERSION = 1;
@@ -30,14 +31,52 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
+function sanitizeStorageName(name: string): string {
+  return name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) || 'file';
+}
+
 export async function saveFileToIndexedDb(file: File): Promise<StoredFileRef> {
   const id = createId('file');
   const uploadedAt = new Date().toISOString();
+  const mimeType = file.type || 'application/octet-stream';
+
+  // Primary: upload to Supabase Storage so files are accessible from all devices
+  try {
+    const objectPath = `uploads/${id}_${sanitizeStorageName(file.name)}`;
+    const { error } = await supabase.storage
+      .from(SUPABASE_STORAGE_BUCKET)
+      .upload(objectPath, file, {
+        contentType: mimeType,
+        upsert: true,
+      });
+
+    if (!error) {
+      const { data } = supabase.storage
+        .from(SUPABASE_STORAGE_BUCKET)
+        .getPublicUrl(objectPath);
+
+      if (data?.publicUrl) {
+        return {
+          id,
+          name: file.name,
+          mimeType,
+          size: file.size,
+          uploadedAt,
+          source: 'url',
+          url: data.publicUrl,
+        };
+      }
+    }
+  } catch (err) {
+    console.warn('Upload ke Supabase Storage gagal, fallback ke IndexedDB lokal:', err);
+  }
+
+  // Fallback: local IndexedDB
   const record: IndexedDbRecord = {
     id,
     blob: file,
     name: file.name,
-    mimeType: file.type || 'application/octet-stream',
+    mimeType,
     size: file.size,
     uploadedAt,
   };

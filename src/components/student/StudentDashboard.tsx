@@ -6,9 +6,11 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Cloud,
   FileText,
   Lock,
   Play,
+  RefreshCw,
   Search,
   Sparkles,
   Trophy,
@@ -36,6 +38,8 @@ export const StudentDashboard: React.FC = () => {
   const {
     db,
     currentStudent,
+    syncStatus,
+    refreshFromCloud,
     updateStudent,
     recordStudySeconds,
     submitAssessmentAttempt,
@@ -49,6 +53,7 @@ export const StudentDashboard: React.FC = () => {
   const [materialTypeFilter, setMaterialTypeFilter] = useState<'Semua' | 'PDF' | 'Video'>('Semua');
   const [materialSubjectFilter, setMaterialSubjectFilter] = useState<string>('Semua');
   const [materialSearch, setMaterialSearch] = useState('');
+  const [showAllJenjang, setShowAllJenjang] = useState(false);
   const [activeMaterial, setActiveMaterial] = useState<MaterialItem | null>(null);
 
   // Active Quiz / Exam Runner
@@ -86,11 +91,16 @@ export const StudentDashboard: React.FC = () => {
     };
   }, [studentLogs]);
 
-  // Materi otomatis menyesuaikan jenjang siswa (Paket A, B, atau C)
-  const jenjangMaterials = useMemo(() => {
+  // Materi sesuai jenjang siswa (Paket A, B, atau C), dengan opsi melihat semua jenjang
+  const ownJenjangMaterials = useMemo(() => {
     if (!studentJenjang) return db.materials;
     return db.materials.filter((m) => m.jenjang === studentJenjang);
   }, [db.materials, studentJenjang]);
+
+  const jenjangMaterials = useMemo(() => {
+    if (!studentJenjang || showAllJenjang) return db.materials;
+    return ownJenjangMaterials;
+  }, [db.materials, ownJenjangMaterials, studentJenjang, showAllJenjang]);
 
   const availableSubjects = useMemo(() => {
     const set = new Set(jenjangMaterials.map((m) => m.mataPelajaran));
@@ -477,45 +487,113 @@ export const StudentDashboard: React.FC = () => {
           {/* === SUBMENU 2: MATERI PDF & VIDEO === */}
           {subMenu === 'materi' && (
             <div className="space-y-5 animate-stop-motion-enter">
-              <div className="emboss-card flex flex-col gap-3 rounded-3xl p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex flex-wrap items-center gap-2">
-                  {(['Semua', 'PDF', 'Video'] as const).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => setMaterialTypeFilter(t)}
-                      className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
-                        materialTypeFilter === t
-                          ? 'hero-gradient text-white shadow-sm'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              <div className="emboss-card flex flex-col gap-3 rounded-3xl p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {studentJenjang && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowAllJenjang(false);
+                            setMaterialSubjectFilter('Semua');
+                          }}
+                          className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
+                            !showAllJenjang
+                              ? 'hero-gradient text-white shadow-sm'
+                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                        >
+                          Khusus {studentJenjang} ({ownJenjangMaterials.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowAllJenjang(true);
+                            setMaterialSubjectFilter('Semua');
+                          }}
+                          className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
+                            showAllJenjang
+                              ? 'bg-amber-600 text-white shadow-sm'
+                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                        >
+                          Semua Jenjang ({db.materials.length})
+                        </button>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-bold ${
+                        syncStatus === 'synced'
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : syncStatus === 'syncing'
+                            ? 'bg-amber-50 text-amber-700'
+                            : 'bg-rose-50 text-rose-700'
                       }`}
                     >
-                      {t === 'Semua' ? 'Semua Media' : t}
+                      <Cloud className="h-3.5 w-3.5" />
+                      {syncStatus === 'synced'
+                        ? 'Sinkron Cloud'
+                        : syncStatus === 'syncing'
+                          ? 'Menyinkronkan...'
+                          : 'Offline'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void refreshFromCloud()}
+                      className="emboss-btn-soft inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-700"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`}
+                      />
+                      Muat Ulang
                     </button>
-                  ))}
-
-                  <select
-                    value={materialSubjectFilter}
-                    onChange={(e) => setMaterialSubjectFilter(e.target.value)}
-                    className="emboss-input rounded-xl px-3 py-1.5 text-xs font-bold"
-                  >
-                    {availableSubjects.map((subj) => (
-                      <option key={subj} value={subj}>
-                        {subj === 'Semua' ? 'Semua Mata Pelajaran' : subj}
-                      </option>
-                    ))}
-                  </select>
+                  </div>
                 </div>
 
-                <div className="relative min-w-[210px]">
-                  <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
-                  <input
-                    type="text"
-                    value={materialSearch}
-                    onChange={(e) => setMaterialSearch(e.target.value)}
-                    placeholder="Cari materi pelajaran..."
-                    className="emboss-input w-full rounded-xl py-2 pr-3 pl-9 text-xs"
-                  />
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(['Semua', 'PDF', 'Video'] as const).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setMaterialTypeFilter(t)}
+                        className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
+                          materialTypeFilter === t
+                            ? 'hero-gradient text-white shadow-sm'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        {t === 'Semua' ? 'Semua Media' : t}
+                      </button>
+                    ))}
+
+                    <select
+                      value={materialSubjectFilter}
+                      onChange={(e) => setMaterialSubjectFilter(e.target.value)}
+                      className="emboss-input rounded-xl px-3 py-1.5 text-xs font-bold"
+                    >
+                      {availableSubjects.map((subj) => (
+                        <option key={subj} value={subj}>
+                          {subj === 'Semua' ? 'Semua Mata Pelajaran' : subj}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="relative min-w-[210px]">
+                    <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
+                    <input
+                      type="text"
+                      value={materialSearch}
+                      onChange={(e) => setMaterialSearch(e.target.value)}
+                      placeholder="Cari materi pelajaran..."
+                      className="emboss-input w-full rounded-xl py-2 pr-3 pl-9 text-xs"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -523,7 +601,7 @@ export const StudentDashboard: React.FC = () => {
                 <StopMotionEmptyState
                   variant="books"
                   title="Belum ada materi untuk filter ini"
-                  description="Materi akan tampil otomatis menyesuaikan Jenjang Paket Anda saat ditambahkan oleh Guru atau Admin."
+                  description="Materi akan tampil otomatis menyesuaikan Jenjang Paket Anda saat ditambahkan oleh Guru atau Admin. Anda juga bisa klik 'Semua Jenjang' atau 'Muat Ulang'."
                 />
               ) : (
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">

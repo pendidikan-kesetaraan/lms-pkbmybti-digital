@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Cloud,
   FileText,
   Link2,
   Plus,
@@ -22,7 +23,7 @@ interface MaterialManagerProps {
 const DEFAULT_MATERI_TENTANG = 'Soal dan Pembahasan';
 
 export const MaterialManager: React.FC<MaterialManagerProps> = ({ actorRole }) => {
-  const { db, addMaterial, updateMaterial, deleteMaterial, pushToast } = useLms();
+  const { db, syncStatus, addMaterial, updateMaterial, deleteMaterial, pushToast } = useLms();
 
   const [jenjang, setJenjang] = useState<Jenjang>('Paket C');
   const [mataPelajaran, setMataPelajaran] = useState<string>(SUBJECTS_BY_JENJANG['Paket C'][0]);
@@ -88,7 +89,7 @@ export const MaterialManager: React.FC<MaterialManagerProps> = ({ actorRole }) =
       });
       pushToast({
         type: 'success',
-        title: 'Materi berhasil diperbarui',
+        title: 'Materi diperbarui & disinkronkan ke Cloud',
         description: `${jenjang} • ${finalMapel} — ${finalTopic}`,
       });
     } else {
@@ -102,8 +103,8 @@ export const MaterialManager: React.FC<MaterialManagerProps> = ({ actorRole }) =
       });
       pushToast({
         type: 'success',
-        title: 'Materi baru berhasil ditambahkan',
-        description: `${jenjang} • ${finalMapel} (${jenis})`,
+        title: 'Materi dipublikasikan ke Cloud Supabase',
+        description: `Otomatis muncul di Dashboard Siswa ${jenjang} • ${finalMapel} (${jenis})`,
       });
     }
     resetForm();
@@ -128,7 +129,7 @@ export const MaterialManager: React.FC<MaterialManagerProps> = ({ actorRole }) =
   const handleDelete = (item: MaterialItem) => {
     if (!window.confirm(`Hapus materi "${item.materiTentang}" (${item.mataPelajaran})?`)) return;
     deleteMaterial(item.id);
-    pushToast({ type: 'info', title: 'Materi telah dihapus.' });
+    pushToast({ type: 'info', title: 'Materi telah dihapus dari Cloud.' });
   };
 
   const filteredMaterials = useMemo(() => {
@@ -162,20 +163,39 @@ export const MaterialManager: React.FC<MaterialManagerProps> = ({ actorRole }) =
                 {editingId ? 'Edit Materi Pembelajaran' : 'Tambah Materi PDF / Video (Berbasis Link)'}
               </h2>
               <p className="text-xs text-slate-500">
-                Link Google Drive (/view) & YouTube (watch?v= / youtu.be/) otomatis dikonversi agar tampil langsung di halaman.
+                Link Google Drive (/view) & YouTube (watch?v= / youtu.be/) otomatis dikonversi & tersinkron ke semua siswa.
               </p>
             </div>
           </div>
 
-          {editingId && (
-            <button
-              type="button"
-              onClick={resetForm}
-              className="emboss-btn-soft inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-600"
+          <div className="flex items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-bold ${
+                syncStatus === 'synced'
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : syncStatus === 'syncing'
+                    ? 'bg-amber-50 text-amber-700'
+                    : 'bg-rose-50 text-rose-700'
+              }`}
             >
-              <X className="h-3.5 w-3.5" /> Batal Edit
-            </button>
-          )}
+              <Cloud className="h-3.5 w-3.5" />
+              {syncStatus === 'synced'
+                ? 'Cloud Aktif'
+                : syncStatus === 'syncing'
+                  ? 'Menyinkronkan...'
+                  : 'Mode Offline'}
+            </span>
+
+            {editingId && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="emboss-btn-soft inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-600"
+              >
+                <X className="h-3.5 w-3.5" /> Batal Edit
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">

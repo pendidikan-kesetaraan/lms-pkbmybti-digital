@@ -1,4 +1,12 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type {
   AssessmentAttempt,
   AssessmentItem,
@@ -12,6 +20,7 @@ import type {
   UserRole,
 } from '../types/lms';
 import { lmsService } from '../services/lmsService';
+import { supabaseRepository, type CloudSyncResult } from '../services/supabaseRepository';
 import { createId } from '../utils/formatters';
 
 export interface ToastMessage {
@@ -21,10 +30,14 @@ export interface ToastMessage {
   description?: string;
 }
 
+export type CloudSyncStatus = 'syncing' | 'synced' | 'offline';
+
 interface LmsContextValue {
   db: LmsDatabase;
   session: AuthSession | null;
   currentStudent: StudentAccount | null;
+  syncStatus: CloudSyncStatus;
+  refreshFromCloud: () => Promise<void>;
   toasts: ToastMessage[];
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
   dismissToast: (id: string) => void;
@@ -65,12 +78,19 @@ interface LmsContextValue {
 
 const LmsContext = createContext<LmsContextValue | null>(null);
 
+let initialCloudBootstrapPromise: Promise<CloudSyncResult> | null = null;
+
 export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [db, setDb] = useState<LmsDatabase>(() => lmsService.loadDatabase());
   const [session, setSession] = useState<AuthSession | null>(() => lmsService.loadSession());
+  const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>('syncing');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  // Persist database whenever it changes
+  const dbRef = useRef(db);
+  dbRef.current = db;
+  const hasHydratedCloudRef = useRef(false);
+
+  // Persist local cache whenever db changes (skip before initial cloud check only if we haven't mutated)
   useEffect(() => {
     lmsService.saveDatabase(db);
   }, [db]);
@@ -94,23 +114,121 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const pushToast = useCallback(
-    (toast: Omit<ToastMessage, 'id'>) => {
-      const id = createId('toast');
-      setToasts((prev) => [...prev.slice(-3), { ...toast, id }]);
-      setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 4200);
+  const pushToast = useCallback((toast: Omit<ToastMessage, 'id'>) => {
+    const id = createId('toast');
+    setToasts((prev) => [...prev.slice(-3), { ...toast, id }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4200);
+  }, []);
+
+  const refreshFromCloud = useCallback(async () => {
+    try {
+      setSyncStatus('syncing');
+      const cloudDb = await supabaseRepository.fetchRawDatabase();
+      if (cloudDb) {
+        setDb(cloudDb);
+      }
+      setSyncStatus('synced');
+    } catch (err) {
+      console.error('Gagal sinkronisasi dari Supabase:', err);
+      setSyncStatus('offline');
+    }
+  }, []);
+
+  const persistToCloud = useCallback(
+    (action: () => Promise<void>, errorLabel: string) => {
+      setSyncStatus('syncing');
+      void action()
+        .then(() => {
+          setSyncStatus('synced');
+        })
+        .catch((err) => {
+          console.error(`Gagal menyimpan ${errorLabel} ke Supabase:`, err);
+          setSyncStatus('offline');
+          pushToast({
+            type: 'warning',
+            title: `Gagal menyimpan ${errorLabel} ke Cloud`,
+            description: 'Perubahan tersimpan sementara di browser lokal. Periksa koneksi internet Anda.',
+          });
+        });
     },
-    []
+    [pushToast]
   );
+
+  // Initial load from Supabase + auto-migrate any pre-existing localStorage data (e.g., previously added materials)
+  useEffect(() => {
+    let active = true;
+    if (!initialCloudBootstrapPromise) {
+      initialCloudBootstrapPromise = supabaseRepository.loadAndMigrateFromLocal();
+    }
+
+    initialCloudBootstrapPromise
+      .then((result) => {
+        if (!active) return;
+        hasHydratedCloudRef.current = true;
+        setDb(result.db);
+        setSyncStatus('synced');
+        if (result.migratedMaterials > 0) {
+          pushToast({
+            type: 'success',
+            title: `${result.migratedMaterials} materi lokal berhasil disinkronkan ke Cloud!`,
+            description: 'Semua materi sekarang otomatis tampil di Dashboard Siswa lintas perangkat.',
+          });
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        console.error('Gagal memuat database Supabase:', err);
+        setSyncStatus('offline');
+        initialCloudBootstrapPromise = null;
+      });
+
+    // Subscribe to Supabase Realtime so changes from Admin/Guru immediately appear on Student dashboards
+    const unsubscribeRealtime = supabaseRepository.subscribeRealtime(() => {
+      if (active) {
+        void refreshFromCloud();
+      }
+    });
+
+    // Refresh when returning to browser tab or when another tab writes localStorage
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible' && hasHydratedCloudRef.current) {
+        void refreshFromCloud();
+      }
+    };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === 'lms_pkbm_ybti_database_v1' && event.newValue) {
+        try {
+          const next = JSON.parse(event.newValue) as LmsDatabase;
+          if (next && next.version === 1 && Array.isArray(next.students)) {
+            setDb(next);
+          }
+        } catch {
+          // ignore
+        }
+      }
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('storage', handleStorage);
+
+    return () => {
+      active = false;
+      unsubscribeRealtime();
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, [pushToast, refreshFromCloud]);
 
   const login = useCallback(
     (
       role: UserRole,
       credentials: { token?: string; username?: string; password?: string }
     ) => {
-      const result = lmsService.validateLogin(db, role, credentials);
+      const result = lmsService.validateLogin(dbRef.current, role, credentials);
       if (!result.ok) {
         return { ok: false, error: result.error };
       }
@@ -120,9 +238,10 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         type: 'success',
         title: `Berhasil masuk sebagai ${role === 'admin' ? 'Administrator' : role === 'guru' ? 'Guru / Tutor' : 'Siswa'}`,
       });
+      void refreshFromCloud();
       return { ok: true };
     },
-    [db, pushToast]
+    [pushToast, refreshFromCloud]
   );
 
   const logout = useCallback(() => {
@@ -147,117 +266,159 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [db.students, session]);
 
-  const generateStudents = useCallback((count: number, defaultJenjang: '' | Jenjang = '') => {
-    let created: StudentAccount[] = [];
-    setDb((prev) => {
-      created = lmsService.generateStudentAccounts(prev.students, count, defaultJenjang);
-      return { ...prev, students: [...created, ...prev.students] };
-    });
-    return created;
-  }, []);
+  const generateStudents = useCallback(
+    (count: number, defaultJenjang: '' | Jenjang = '') => {
+      const created = lmsService.generateStudentAccounts(
+        dbRef.current.students,
+        count,
+        defaultJenjang
+      );
+      setDb((prev) => ({ ...prev, students: [...created, ...prev.students] }));
+      persistToCloud(() => supabaseRepository.upsertStudents(created), 'akun siswa');
+      return created;
+    },
+    [persistToCloud]
+  );
 
   const updateStudent = useCallback(
     (studentId: string, updater: (prev: StudentAccount) => StudentAccount) => {
+      const existing = dbRef.current.students.find((s) => s.id === studentId);
+      if (!existing) return;
+      const updated = updater(existing);
       setDb((prev) => ({
         ...prev,
-        students: prev.students.map((s) => (s.id === studentId ? updater(s) : s)),
+        students: prev.students.map((s) => (s.id === studentId ? updated : s)),
       }));
+      persistToCloud(() => supabaseRepository.upsertStudents([updated]), 'data siswa');
     },
-    []
+    [persistToCloud]
   );
 
-  const publishStudent = useCallback((studentId: string, publish = true) => {
-    setDb((prev) => ({
-      ...prev,
-      students: prev.students.map((s) =>
-        s.id === studentId
-          ? {
-              ...s,
-              status: publish ? 'published' : 'draft',
-              publishedAt: publish ? new Date().toISOString() : undefined,
-            }
-          : s
-      ),
-    }));
-  }, []);
+  const publishStudent = useCallback(
+    (studentId: string, publish = true) => {
+      const existing = dbRef.current.students.find((s) => s.id === studentId);
+      if (!existing) return;
+      const updated: StudentAccount = {
+        ...existing,
+        status: publish ? 'published' : 'draft',
+        publishedAt: publish ? new Date().toISOString() : undefined,
+      };
+      setDb((prev) => ({
+        ...prev,
+        students: prev.students.map((s) => (s.id === studentId ? updated : s)),
+      }));
+      persistToCloud(() => supabaseRepository.upsertStudents([updated]), 'status akun siswa');
+    },
+    [persistToCloud]
+  );
 
   const publishAllDrafts = useCallback(() => {
-    let count = 0;
     const nowIso = new Date().toISOString();
-    setDb((prev) => {
-      const nextStudents = prev.students.map((s) => {
-        if (s.status === 'draft') {
-          count += 1;
-          return { ...s, status: 'published' as const, publishedAt: nowIso };
-        }
-        return s;
-      });
-      return { ...prev, students: nextStudents };
+    const updatedList: StudentAccount[] = [];
+    const nextStudents = dbRef.current.students.map((s) => {
+      if (s.status === 'draft') {
+        const next: StudentAccount = { ...s, status: 'published', publishedAt: nowIso };
+        updatedList.push(next);
+        return next;
+      }
+      return s;
     });
-    return count;
-  }, []);
+    if (updatedList.length > 0) {
+      setDb((prev) => ({ ...prev, students: nextStudents }));
+      persistToCloud(() => supabaseRepository.upsertStudents(updatedList), 'publikasi akun');
+    }
+    return updatedList.length;
+  }, [persistToCloud]);
 
-  const deleteStudent = useCallback((studentId: string) => {
-    setDb((prev) => ({
-      ...prev,
-      students: prev.students.filter((s) => s.id !== studentId),
-      attempts: prev.attempts.filter((a) => a.studentId !== studentId),
-      studyLogs: prev.studyLogs.filter((l) => l.studentId !== studentId),
-    }));
-  }, []);
+  const deleteStudent = useCallback(
+    (studentId: string) => {
+      setDb((prev) => ({
+        ...prev,
+        students: prev.students.filter((s) => s.id !== studentId),
+        attempts: prev.attempts.filter((a) => a.studentId !== studentId),
+        studyLogs: prev.studyLogs.filter((l) => l.studentId !== studentId),
+      }));
+      persistToCloud(() => supabaseRepository.deleteStudent(studentId), 'hapus siswa');
+    },
+    [persistToCloud]
+  );
 
-  const addMaterial = useCallback((item: Omit<MaterialItem, 'id' | 'createdAt'>) => {
-    const created: MaterialItem = {
-      ...item,
-      id: createId('mat'),
-      createdAt: new Date().toISOString(),
-    };
-    setDb((prev) => ({ ...prev, materials: [created, ...prev.materials] }));
-  }, []);
+  const addMaterial = useCallback(
+    (item: Omit<MaterialItem, 'id' | 'createdAt'>) => {
+      const created: MaterialItem = {
+        ...item,
+        id: createId('mat'),
+        createdAt: new Date().toISOString(),
+      };
+      setDb((prev) => ({ ...prev, materials: [created, ...prev.materials] }));
+      persistToCloud(() => supabaseRepository.upsertMaterial(created), 'materi baru');
+    },
+    [persistToCloud]
+  );
 
   const updateMaterial = useCallback(
     (id: string, patch: Partial<Omit<MaterialItem, 'id' | 'createdAt'>>) => {
+      const existing = dbRef.current.materials.find((m) => m.id === id);
+      if (!existing) return;
+      const updated: MaterialItem = { ...existing, ...patch };
       setDb((prev) => ({
         ...prev,
-        materials: prev.materials.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+        materials: prev.materials.map((m) => (m.id === id ? updated : m)),
       }));
+      persistToCloud(() => supabaseRepository.upsertMaterial(updated), 'perubahan materi');
     },
-    []
+    [persistToCloud]
   );
 
-  const deleteMaterial = useCallback((id: string) => {
-    setDb((prev) => ({
-      ...prev,
-      materials: prev.materials.filter((m) => m.id !== id),
-    }));
-  }, []);
+  const deleteMaterial = useCallback(
+    (id: string) => {
+      setDb((prev) => ({
+        ...prev,
+        materials: prev.materials.filter((m) => m.id !== id),
+      }));
+      persistToCloud(() => supabaseRepository.deleteMaterial(id), 'hapus materi');
+    },
+    [persistToCloud]
+  );
 
-  const addAssessment = useCallback((item: Omit<AssessmentItem, 'id' | 'createdAt'>) => {
-    const created: AssessmentItem = {
-      ...item,
-      id: createId('asm'),
-      createdAt: new Date().toISOString(),
-    };
-    setDb((prev) => ({ ...prev, assessments: [created, ...prev.assessments] }));
-  }, []);
+  const addAssessment = useCallback(
+    (item: Omit<AssessmentItem, 'id' | 'createdAt'>) => {
+      const created: AssessmentItem = {
+        ...item,
+        id: createId('asm'),
+        createdAt: new Date().toISOString(),
+      };
+      setDb((prev) => ({ ...prev, assessments: [created, ...prev.assessments] }));
+      persistToCloud(() => supabaseRepository.upsertAssessment(created), 'soal/ujian baru');
+    },
+    [persistToCloud]
+  );
 
   const updateAssessment = useCallback(
     (id: string, patch: Partial<Omit<AssessmentItem, 'id' | 'createdAt'>>) => {
+      const existing = dbRef.current.assessments.find((a) => a.id === id);
+      if (!existing) return;
+      const updated: AssessmentItem = { ...existing, ...patch };
       setDb((prev) => ({
         ...prev,
-        assessments: prev.assessments.map((a) => (a.id === id ? { ...a, ...patch } : a)),
+        assessments: prev.assessments.map((a) => (a.id === id ? updated : a)),
       }));
+      persistToCloud(() => supabaseRepository.upsertAssessment(updated), 'perubahan soal/ujian');
     },
-    []
+    [persistToCloud]
   );
 
-  const deleteAssessment = useCallback((id: string) => {
-    setDb((prev) => ({
-      ...prev,
-      assessments: prev.assessments.filter((a) => a.id !== id),
-      attempts: prev.attempts.filter((att) => att.assessmentId !== id),
-    }));
-  }, []);
+  const deleteAssessment = useCallback(
+    (id: string) => {
+      setDb((prev) => ({
+        ...prev,
+        assessments: prev.assessments.filter((a) => a.id !== id),
+        attempts: prev.attempts.filter((att) => att.assessmentId !== id),
+      }));
+      persistToCloud(() => supabaseRepository.deleteAssessment(id), 'hapus soal/ujian');
+    },
+    [persistToCloud]
+  );
 
   const submitAssessmentAttempt = useCallback(
     (
@@ -271,14 +432,23 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev,
         attempts: [attempt, ...prev.attempts],
       }));
+      persistToCloud(() => supabaseRepository.upsertAttempt(attempt), 'hasil ujian/latihan');
       return attempt;
     },
-    []
+    [persistToCloud]
   );
 
   const recordStudySeconds = useCallback(
     (studentId: string, material: MaterialItem, addSeconds: number) => {
       if (addSeconds <= 0) return;
+      const nextLogs = lmsService.upsertStudyDuration(dbRef.current.studyLogs, {
+        studentId,
+        material,
+        addSeconds,
+      });
+      const updatedLog = nextLogs.find(
+        (l) => l.studentId === studentId && l.materialId === material.id
+      );
       setDb((prev) => ({
         ...prev,
         studyLogs: lmsService.upsertStudyDuration(prev.studyLogs, {
@@ -287,44 +457,64 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           addSeconds,
         }),
       }));
+      if (updatedLog) {
+        void supabaseRepository.upsertStudyLog(updatedLog).catch((err) => {
+          console.error('Gagal menyimpan durasi belajar ke Supabase:', err);
+        });
+      }
     },
     []
   );
 
-  const updateAuthTokens = useCallback((tokens: AuthConfig) => {
-    setDb((prev) => ({
-      ...prev,
-      authConfig: {
-        adminToken: tokens.adminToken.trim() || prev.authConfig.adminToken,
-        guruToken: tokens.guruToken.trim() || prev.authConfig.guruToken,
-      },
-    }));
-  }, []);
+  const updateAuthTokens = useCallback(
+    (tokens: AuthConfig) => {
+      const nextAuth: AuthConfig = {
+        adminToken: tokens.adminToken.trim() || dbRef.current.authConfig.adminToken,
+        guruToken: tokens.guruToken.trim() || dbRef.current.authConfig.guruToken,
+      };
+      setDb((prev) => ({ ...prev, authConfig: nextAuth }));
+      persistToCloud(
+        () => supabaseRepository.upsertConfig(nextAuth, dbRef.current.cmsConfig),
+        'token akses'
+      );
+    },
+    [persistToCloud]
+  );
 
-  const updateCms = useCallback((updater: (prev: CmsConfig) => CmsConfig) => {
-    setDb((prev) => ({
-      ...prev,
-      cmsConfig: updater(prev.cmsConfig),
-    }));
-  }, []);
+  const updateCms = useCallback(
+    (updater: (prev: CmsConfig) => CmsConfig) => {
+      const nextCms = updater(dbRef.current.cmsConfig);
+      setDb((prev) => ({ ...prev, cmsConfig: nextCms }));
+      persistToCloud(
+        () => supabaseRepository.upsertConfig(dbRef.current.authConfig, nextCms),
+        'pengaturan CMS'
+      );
+    },
+    [persistToCloud]
+  );
 
   const resetCmsToDefault = useCallback(() => {
-    setDb((prev) => ({
-      ...prev,
-      cmsConfig: lmsService.getDefaultCms(),
-    }));
-  }, []);
+    const defaultCms = lmsService.getDefaultCms();
+    setDb((prev) => ({ ...prev, cmsConfig: defaultCms }));
+    persistToCloud(
+      () => supabaseRepository.upsertConfig(dbRef.current.authConfig, defaultCms),
+      'reset CMS'
+    );
+  }, [persistToCloud]);
 
   const resetEntireDatabase = useCallback(() => {
     const fresh = lmsService.resetAllData();
     setDb(fresh);
-  }, []);
+    persistToCloud(() => supabaseRepository.resetDatabaseToSeed(fresh), 'reset database');
+  }, [persistToCloud]);
 
   const value = useMemo<LmsContextValue>(
     () => ({
       db,
       session,
       currentStudent,
+      syncStatus,
+      refreshFromCloud,
       toasts,
       pushToast,
       dismissToast,
@@ -352,6 +542,8 @@ export const LmsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       db,
       session,
       currentStudent,
+      syncStatus,
+      refreshFromCloud,
       toasts,
       pushToast,
       dismissToast,
