@@ -40,18 +40,11 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const applyDemo = (
-    role: UserRole,
-    creds: { username?: string; password?: string; token?: string }
-  ) => {
-    setActiveRole(role);
+  const applyDemo = (creds: { username: string; password: string }) => {
+    setActiveRole('siswa');
     setErrorMsg('');
-    if (role === 'siswa') {
-      setUsername(creds.username || '');
-      setPassword(creds.password || '');
-    } else {
-      setToken(creds.token || '');
-    }
+    setUsername(creds.username);
+    setPassword(creds.password);
   };
 
   const roleTabs: { id: UserRole; label: string; icon: React.ReactNode; desc: string }[] = [
@@ -199,6 +192,8 @@ export const LoginPage: React.FC = () => {
                       aria-selected={active}
                       onClick={() => {
                         setActiveRole(tab.id);
+                        setToken('');
+                        setShowSecret(false);
                         setErrorMsg('');
                       }}
                       className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-extrabold transition-all sm:text-sm ${
@@ -347,7 +342,7 @@ export const LoginPage: React.FC = () => {
                 >
                   <span className="inline-flex items-center gap-1.5">
                     <Sparkles className="h-3.5 w-3.5 text-amber-600" />
-                    Akun & Token Demo Siap Uji (Klik untuk Isi Otomatis)
+                    Info Akses & Akun Demo Siswa
                   </span>
                   {showDemoHelper ? (
                     <ChevronUp className="h-4 w-4" />
@@ -361,30 +356,36 @@ export const LoginPage: React.FC = () => {
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
-                        onClick={() => applyDemo('admin', { token: db.authConfig.adminToken })}
+                        onClick={() => {
+                          setActiveRole('admin');
+                          setToken('');
+                          setShowSecret(false);
+                          setErrorMsg('');
+                        }}
                         className="emboss-btn-soft rounded-xl px-2.5 py-2 text-left"
                       >
                         <p className="font-extrabold text-indigo-900">Admin</p>
-                        <p className="font-mono text-[10px] text-slate-500">
-                          Token: {db.authConfig.adminToken}
-                        </p>
+                        <p className="font-mono text-[10px] text-slate-500">Token: ****</p>
                       </button>
                       <button
                         type="button"
-                        onClick={() => applyDemo('guru', { token: db.authConfig.guruToken })}
+                        onClick={() => {
+                          setActiveRole('guru');
+                          setToken('');
+                          setShowSecret(false);
+                          setErrorMsg('');
+                        }}
                         className="emboss-btn-soft rounded-xl px-2.5 py-2 text-left"
                       >
                         <p className="font-extrabold text-amber-800">Guru</p>
-                        <p className="font-mono text-[10px] text-slate-500">
-                          Token: {db.authConfig.guruToken}
-                        </p>
+                        <p className="font-mono text-[10px] text-slate-500">Token: ****</p>
                       </button>
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
                       <button
                         type="button"
                         onClick={() =>
-                          applyDemo('siswa', { username: 'siswa_a1', password: 'paketa123' })
+                          applyDemo({ username: 'siswa_a1', password: 'paketa123' })
                         }
                         className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-left hover:border-indigo-300"
                       >
@@ -394,7 +395,7 @@ export const LoginPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() =>
-                          applyDemo('siswa', { username: 'siswa_b1', password: 'paketb123' })
+                          applyDemo({ username: 'siswa_b1', password: 'paketb123' })
                         }
                         className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-left hover:border-indigo-300"
                       >
@@ -404,7 +405,7 @@ export const LoginPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() =>
-                          applyDemo('siswa', { username: 'siswa_c1', password: 'paketc123' })
+                          applyDemo({ username: 'siswa_c1', password: 'paketc123' })
                         }
                         className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-left hover:border-indigo-300"
                       >
@@ -414,7 +415,7 @@ export const LoginPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() =>
-                          applyDemo('siswa', { username: 'siswa_draft1', password: 'draft123' })
+                          applyDemo({ username: 'siswa_draft1', password: 'draft123' })
                         }
                         className="rounded-xl border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-left hover:border-rose-300"
                       >
