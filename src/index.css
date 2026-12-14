@@ -273,11 +273,11 @@
   color: var(--lms-text-muted);
 }
 
-.lms-app-root :where(.bg-white, .bg-white\/95, .bg-white\/90, .bg-white\/88, .bg-white\/85, .bg-white\/80, .bg-white\/75):not(.lms-preserve-color) {
+.lms-app-root :where(.bg-white, .bg-white\/95, .bg-white\/92, .bg-white\/90, .bg-white\/88, .bg-white\/85, .bg-white\/80, .bg-white\/75):not(.lms-preserve-color) {
   background-color: var(--lms-card-bg);
 }
 
-.lms-app-root :where(.bg-slate-50, .bg-slate-50\/90, .bg-slate-50\/80, .bg-slate-50\/70, .bg-slate-100, .bg-slate-100\/90):not(.lms-preserve-color) {
+.lms-app-root :where(.bg-slate-50, .bg-slate-50\/90, .bg-slate-50\/80, .bg-slate-50\/70, .bg-slate-100, .bg-slate-100\/90, .bg-slate-200, .bg-slate-200\/80):not(.lms-preserve-color) {
   background-color: var(--lms-inset-bg);
 }
 
@@ -293,6 +293,11 @@
   background-color: color-mix(in srgb, var(--lms-secondary) 14%, var(--lms-card-bg));
 }
 
+.lms-app-root :where(.bg-indigo-700, .bg-indigo-700\/95, .bg-indigo-600):not(.lms-preserve-color) {
+  background-color: var(--lms-secondary);
+  color: var(--lms-btn-text);
+}
+
 .lms-app-root :where(.border-indigo-200, .border-indigo-200\/80, .border-indigo-200\/70, .border-indigo-300):not(.lms-preserve-color) {
   border-color: color-mix(in srgb, var(--lms-secondary) 35%, var(--lms-border));
 }
@@ -301,7 +306,7 @@
   color: var(--lms-secondary);
 }
 
-.lms-app-root :where(.bg-amber-600, .bg-amber-500):not(.lms-preserve-color) {
+.lms-app-root :where(.bg-amber-600, .bg-amber-600\/95, .bg-amber-500):not(.lms-preserve-color) {
   background-color: var(--lms-accent);
   color: var(--lms-btn-text);
 }
@@ -310,17 +315,25 @@
   background-color: color-mix(in srgb, var(--lms-accent) 16%, var(--lms-card-bg));
 }
 
+.lms-app-root :where(.border-amber-200):not(.lms-preserve-color) {
+  border-color: color-mix(in srgb, var(--lms-accent) 36%, var(--lms-border));
+}
+
 .lms-app-root :where(.text-amber-900, .text-amber-800, .text-amber-700, .text-amber-600):not(.lms-preserve-color) {
   color: var(--lms-accent);
 }
 
-.lms-app-root :where(.bg-emerald-600, .bg-emerald-500):not(.lms-preserve-color) {
+.lms-app-root :where(.bg-emerald-600, .bg-emerald-600\/90, .bg-emerald-500):not(.lms-preserve-color) {
   background-color: var(--lms-success);
   color: var(--lms-btn-text);
 }
 
 .lms-app-root :where(.bg-emerald-100, .bg-emerald-50, .bg-emerald-50\/90):not(.lms-preserve-color) {
   background-color: color-mix(in srgb, var(--lms-success) 15%, var(--lms-card-bg));
+}
+
+.lms-app-root :where(.border-emerald-200):not(.lms-preserve-color) {
+  border-color: color-mix(in srgb, var(--lms-success) 36%, var(--lms-border));
 }
 
 .lms-app-root :where(.text-emerald-900, .text-emerald-800, .text-emerald-700, .text-emerald-600):not(.lms-preserve-color) {

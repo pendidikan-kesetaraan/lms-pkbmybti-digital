@@ -9,9 +9,11 @@ import {
   Cloud,
   FileText,
   Lock,
+  Megaphone,
   Play,
   RefreshCw,
   Search,
+  ShieldCheck,
   Sparkles,
   Trophy,
   UserCircle2,
@@ -19,6 +21,7 @@ import {
 } from 'lucide-react';
 import type { AssessmentItem, MaterialItem } from '../../types/lms';
 import { useLms } from '../../context/LmsContext';
+import { normalizeStudentDashboardCms } from '../../services/seedData';
 import {
   formatCountdownMs,
   formatDateTimeID,
@@ -53,7 +56,6 @@ export const StudentDashboard: React.FC = () => {
   const [materialTypeFilter, setMaterialTypeFilter] = useState<'Semua' | 'PDF' | 'Video'>('Semua');
   const [materialSubjectFilter, setMaterialSubjectFilter] = useState<string>('Semua');
   const [materialSearch, setMaterialSearch] = useState('');
-  const [showAllJenjang, setShowAllJenjang] = useState(false);
   const [activeMaterial, setActiveMaterial] = useState<MaterialItem | null>(null);
 
   // Active Quiz / Exam Runner
@@ -66,9 +68,21 @@ export const StudentDashboard: React.FC = () => {
     return () => window.clearInterval(id);
   }, []);
 
+  const cms = db.cmsConfig;
+  const sd = useMemo(
+    () => normalizeStudentDashboardCms(cms.studentDashboard),
+    [cms.studentDashboard]
+  );
+
+  // Jika tab aktif disembunyikan oleh Admin via CMS, otomatis pindah ke tab Materi
+  useEffect(() => {
+    if (subMenu === 'statistik' && !sd.showTabStatistik) setSubMenu('materi');
+    if (subMenu === 'latihan' && !sd.showTabLatihan) setSubMenu('materi');
+    if (subMenu === 'ujian' && !sd.showTabUjian) setSubMenu('materi');
+  }, [subMenu, sd.showTabStatistik, sd.showTabLatihan, sd.showTabUjian]);
+
   if (!currentStudent) return null;
 
-  const cms = db.cmsConfig;
   const studentJenjang = currentStudent.biodata.jenjang;
 
   // Study logs milik siswa ini
@@ -91,16 +105,12 @@ export const StudentDashboard: React.FC = () => {
     };
   }, [studentLogs]);
 
-  // Materi sesuai jenjang siswa (Paket A, B, atau C), dengan opsi melihat semua jenjang
-  const ownJenjangMaterials = useMemo(() => {
-    if (!studentJenjang) return db.materials;
+  // STRICT JENJANG ACCESS:
+  // Siswa HANYA dapat melihat & membuka materi sesuai jenjang paketnya sendiri (Paket A / B / C).
+  const jenjangMaterials = useMemo(() => {
+    if (!studentJenjang) return [];
     return db.materials.filter((m) => m.jenjang === studentJenjang);
   }, [db.materials, studentJenjang]);
-
-  const jenjangMaterials = useMemo(() => {
-    if (!studentJenjang || showAllJenjang) return db.materials;
-    return ownJenjangMaterials;
-  }, [db.materials, ownJenjangMaterials, studentJenjang, showAllJenjang]);
 
   const availableSubjects = useMemo(() => {
     const set = new Set(jenjangMaterials.map((m) => m.mataPelajaran));
@@ -125,20 +135,20 @@ export const StudentDashboard: React.FC = () => {
     });
   }, [jenjangMaterials, materialTypeFilter, materialSubjectFilter, materialSearch]);
 
-  // Latihan & Ujian sesuai jenjang siswa
+  // STRICT JENJANG ACCESS untuk Latihan & Ujian
   const studentLatihan = useMemo(
     () =>
-      db.assessments.filter(
-        (a) => a.type === 'latihan' && (!studentJenjang || a.jenjang === studentJenjang)
-      ),
+      studentJenjang
+        ? db.assessments.filter((a) => a.type === 'latihan' && a.jenjang === studentJenjang)
+        : [],
     [db.assessments, studentJenjang]
   );
 
   const studentUjian = useMemo(
     () =>
-      db.assessments.filter(
-        (a) => a.type === 'ujian' && (!studentJenjang || a.jenjang === studentJenjang)
-      ),
+      studentJenjang
+        ? db.assessments.filter((a) => a.type === 'ujian' && a.jenjang === studentJenjang)
+        : [],
     [db.assessments, studentJenjang]
   );
 
@@ -152,12 +162,36 @@ export const StudentDashboard: React.FC = () => {
     [cms.gallery]
   );
 
-  // 2 Menu Utama Dashboard Siswa
+  const handleOpenMaterial = (item: MaterialItem) => {
+    if (!studentJenjang || item.jenjang !== studentJenjang) {
+      pushToast({
+        type: 'error',
+        title: 'Akses materi dibatasi sesuai jenjang',
+        description: `Materi ini khusus untuk ${item.jenjang}. Akun Anda terdaftar di ${studentJenjang || 'belum ada jenjang'}.`,
+      });
+      return;
+    }
+    setActiveMaterial(item);
+  };
+
+  const handleStartAssessment = (item: AssessmentItem) => {
+    if (!studentJenjang || item.jenjang !== studentJenjang) {
+      pushToast({
+        type: 'error',
+        title: 'Akses soal dibatasi sesuai jenjang',
+        description: `Soal ini khusus untuk ${item.jenjang}.`,
+      });
+      return;
+    }
+    setActiveAssessment(item);
+  };
+
+  // 2 Menu Utama Dashboard Siswa (label diatur via CMS Admin)
   const navItems: NavItem[] = [
     {
       id: 'profil',
       label: cms.menuLabels.siswaProfil,
-      shortLabel: 'Profil',
+      shortLabel: cms.menuLabels.siswaProfil.split(' ')[0] || 'Profil',
       icon: <UserCircle2 className="h-5 w-5" />,
     },
     {
@@ -165,9 +199,50 @@ export const StudentDashboard: React.FC = () => {
       label: cms.menuLabels.siswaRuangBelajar,
       shortLabel: 'Ruang Belajar',
       icon: <BookOpen className="h-5 w-5" />,
-      badge: studentUjian.filter((u) => getExamStatus(u.startAt, u.endAt, nowMs) === 'sedang_berlangsung').length || undefined,
+      badge:
+        studentUjian.filter((u) => getExamStatus(u.startAt, u.endAt, nowMs) === 'sedang_berlangsung')
+          .length || undefined,
     },
   ];
+
+  const visibleTabs = useMemo(() => {
+    const allTabs: {
+      id: RuangBelajarSubmenu;
+      label: string;
+      icon: React.ReactNode;
+      count?: number;
+      visible: boolean;
+    }[] = [
+      {
+        id: 'statistik',
+        label: sd.tabStatistikLabel,
+        icon: <BarChart3 className="h-4 w-4" />,
+        visible: sd.showTabStatistik,
+      },
+      {
+        id: 'materi',
+        label: sd.tabMateriLabel,
+        icon: <BookOpen className="h-4 w-4" />,
+        count: jenjangMaterials.length,
+        visible: true,
+      },
+      {
+        id: 'latihan',
+        label: sd.tabLatihanLabel,
+        icon: <ClipboardCheck className="h-4 w-4" />,
+        count: studentLatihan.length,
+        visible: sd.showTabLatihan,
+      },
+      {
+        id: 'ujian',
+        label: sd.tabUjianLabel,
+        icon: <CalendarClock className="h-4 w-4" />,
+        count: studentUjian.length,
+        visible: sd.showTabUjian,
+      },
+    ];
+    return allTabs.filter((t) => t.visible);
+  }, [sd, jenjangMaterials.length, studentLatihan.length, studentUjian.length]);
 
   const watchedMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -186,6 +261,61 @@ export const StudentDashboard: React.FC = () => {
     });
   };
 
+  const bannerStyle: React.CSSProperties | undefined =
+    sd.bannerFromColor || sd.bannerToColor || sd.bannerTextColor
+      ? {
+          background:
+            sd.bannerFromColor || sd.bannerToColor
+              ? `linear-gradient(135deg, ${sd.bannerFromColor || 'var(--lms-grad-from)'} 0%, ${sd.bannerToColor || 'var(--lms-grad-to)'} 100%)`
+              : undefined,
+          color: sd.bannerTextColor || 'var(--lms-btn-text)',
+        }
+      : undefined;
+
+  const pdfIconBg =
+    sd.statPdfIconBg || 'linear-gradient(135deg, var(--lms-grad-from), var(--lms-grad-to))';
+  const videoIconBg = sd.statVideoIconBg || 'var(--lms-accent)';
+  const totalIconBg = sd.statTotalIconBg || 'var(--lms-success)';
+
+  const gallerySectionNode =
+    sd.showGallerySection && dashboardGallery.length > 0 ? (
+      <div className="space-y-3">
+        <div>
+          <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-500">
+            {sd.gallerySectionTitle}
+          </h3>
+          {sd.gallerySectionSubtitle && (
+            <p className="mt-0.5 text-xs text-slate-500">{sd.gallerySectionSubtitle}</p>
+          )}
+        </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {dashboardGallery.map((g) => (
+            <div
+              key={g.id}
+              className="emboss-card flex flex-col overflow-hidden rounded-3xl sm:flex-row"
+            >
+              <div className="aspect-[16/10] w-full shrink-0 bg-slate-200 sm:aspect-auto sm:w-44">
+                <ResolvedImage
+                  fileRef={g.image}
+                  alt={g.title}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <div className="flex flex-col justify-center p-4">
+                {g.badge && (
+                  <span className="mb-1.5 w-fit rounded-lg bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+                    {g.badge}
+                  </span>
+                )}
+                <h4 className="text-sm font-extrabold text-slate-900">{g.title}</h4>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">{g.caption}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    ) : null;
+
   return (
     <AppShell
       roleBadge={`Siswa • ${studentJenjang || 'Jenjang Belum Dipilih'}`}
@@ -198,68 +328,86 @@ export const StudentDashboard: React.FC = () => {
     >
       {mainMenu === 'profil' ? (
         /* === MENU 1: PROFIL & BIODATA === */
-        <StudentBiodataForm student={currentStudent} onSave={handleSaveBiodata} />
+        <StudentBiodataForm
+          student={currentStudent}
+          onSave={handleSaveBiodata}
+          title={sd.profilTitle}
+          subtitle={sd.profilSubtitle}
+        />
       ) : (
         /* === MENU 2: RUANG BELAJAR SISWA === */
         <div className="space-y-6 animate-stop-motion-enter">
-          {/* Welcome Banner */}
-          <div className="hero-gradient relative overflow-hidden rounded-3xl p-5 text-white shadow-xl sm:p-6">
-            <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <span className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-1 text-xs font-bold backdrop-blur-sm">
-                  <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                  {studentJenjang
-                    ? `Kurikulum Aktif: ${studentJenjang}`
-                    : 'Pilih Jenjang di Menu Profil & Biodata'}
-                </span>
-                <h2 className="mt-2 text-xl font-extrabold sm:text-2xl">
-                  {`Halo, ${currentStudent.biodata.namaLengkap || currentStudent.username}!`}
-                </h2>
-                <p className="mt-1 max-w-xl text-xs text-white/85 sm:text-sm">
-                  Pantau durasi belajar otomatis, akses materi PDF & Video inline, kerjakan latihan soal, dan ikuti ujian terjadwal Anda.
-                </p>
+          {/* Pengumuman Khusus Siswa (Diatur via CMS Admin) */}
+          {sd.announcementEnabled && (sd.announcementTitle || sd.announcementText) && (
+            <div
+              className="lms-preserve-color flex items-start gap-3 rounded-3xl border px-5 py-4 shadow-sm"
+              style={{
+                backgroundColor: sd.announcementBg || '#FEF3C7',
+                color: sd.announcementTextColor || '#92400E',
+                borderColor: 'color-mix(in srgb, currentColor 25%, transparent)',
+              }}
+            >
+              <Megaphone className="mt-0.5 h-5 w-5 shrink-0" />
+              <div className="min-w-0">
+                {sd.announcementTitle && (
+                  <p className="lms-preserve-color text-sm font-extrabold">
+                    {sd.announcementTitle}
+                  </p>
+                )}
+                {sd.announcementText && (
+                  <p className="lms-preserve-color mt-0.5 text-xs leading-relaxed opacity-90">
+                    {sd.announcementText}
+                  </p>
+                )}
               </div>
-              {!studentJenjang && (
-                <button
-                  type="button"
-                  onClick={() => setMainMenu('profil')}
-                  className="emboss-btn-accent shrink-0 rounded-2xl px-4 py-2.5 text-xs font-extrabold"
-                >
-                  Pilih Jenjang Paket Sekarang
-                </button>
-              )}
             </div>
-          </div>
+          )}
 
-          {/* 4 Submenu Tabs Ruang Belajar */}
-          <div className="emboss-card grid grid-cols-2 gap-2 rounded-3xl p-2 sm:grid-cols-4">
-            {(
-              [
-                {
-                  id: 'statistik',
-                  label: 'Statistik Durasi',
-                  icon: <BarChart3 className="h-4 w-4" />,
-                },
-                {
-                  id: 'materi',
-                  label: 'Materi PDF & Video',
-                  icon: <BookOpen className="h-4 w-4" />,
-                  count: jenjangMaterials.length,
-                },
-                {
-                  id: 'latihan',
-                  label: 'Latihan Soal',
-                  icon: <ClipboardCheck className="h-4 w-4" />,
-                  count: studentLatihan.length,
-                },
-                {
-                  id: 'ujian',
-                  label: 'Ujian Terjadwal',
-                  icon: <CalendarClock className="h-4 w-4" />,
-                  count: studentUjian.length,
-                },
-              ] as const
-            ).map((tab) => {
+          {/* Welcome Banner (Semua teks & warna diatur via CMS Admin) */}
+          {sd.showWelcomeBanner && (
+            <div
+              className="hero-gradient lms-preserve-color relative overflow-hidden rounded-3xl p-5 shadow-xl sm:p-6"
+              style={bannerStyle}
+            >
+              <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <span className="lms-preserve-color inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3 py-1 text-xs font-bold backdrop-blur-sm">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {studentJenjang
+                      ? `${sd.curriculumBadgePrefix}: ${studentJenjang}`
+                      : 'Pilih Jenjang di Menu Profil & Biodata'}
+                  </span>
+                  <h2 className="lms-preserve-color mt-2 text-xl font-extrabold sm:text-2xl">
+                    {`${sd.greetingPrefix}, ${currentStudent.biodata.namaLengkap || currentStudent.username}!`}
+                  </h2>
+                  <p className="lms-preserve-color mt-1 max-w-xl text-xs opacity-90 sm:text-sm">
+                    {sd.welcomeSubtitle}
+                  </p>
+                </div>
+                {!studentJenjang && (
+                  <button
+                    type="button"
+                    onClick={() => setMainMenu('profil')}
+                    className="emboss-btn-accent shrink-0 rounded-2xl px-4 py-2.5 text-xs font-extrabold"
+                  >
+                    Pilih Jenjang Paket Sekarang
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Submenu Tabs Ruang Belajar (Label & visibilitas diatur via CMS Admin) */}
+          <div
+            className={`emboss-card grid gap-2 rounded-3xl p-2 ${
+              visibleTabs.length <= 2
+                ? 'grid-cols-2'
+                : visibleTabs.length === 3
+                  ? 'grid-cols-3'
+                  : 'grid-cols-2 sm:grid-cols-4'
+            }`}
+          >
+            {visibleTabs.map((tab) => {
               const active = subMenu === tab.id;
               return (
                 <button
@@ -273,10 +421,12 @@ export const StudentDashboard: React.FC = () => {
                 >
                   {tab.icon}
                   <span className="truncate">{tab.label}</span>
-                  {'count' in tab && (
+                  {tab.count !== undefined && (
                     <span
                       className={`rounded-lg px-1.5 py-0.5 text-[10px] ${
-                        active ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-700'
+                        active
+                          ? 'bg-white/20 text-white lms-preserve-color'
+                          : 'bg-slate-200/80 text-slate-700'
                       }`}
                     >
                       {tab.count}
@@ -288,49 +438,54 @@ export const StudentDashboard: React.FC = () => {
           </div>
 
           {/* === SUBMENU 1: STATISTIK DURASI BELAJAR === */}
-          {subMenu === 'statistik' && (
+          {subMenu === 'statistik' && sd.showTabStatistik && (
             <div className="space-y-6 animate-stop-motion-enter">
               <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div className="emboss-card rounded-3xl p-5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Durasi Membaca Materi / PDF
+                      {sd.statPdfTitle}
                     </span>
-                    <div className="hero-gradient flex h-10 w-10 items-center justify-center rounded-2xl text-white shadow-md">
+                    <div
+                      className="lms-preserve-color flex h-10 w-10 items-center justify-center rounded-2xl shadow-md"
+                      style={{ background: pdfIconBg, color: 'var(--lms-btn-text)' }}
+                    >
                       <FileText className="h-5 w-5" />
                     </div>
                   </div>
                   <p className="mt-3 font-mono text-lg font-extrabold text-slate-900 sm:text-xl">
                     {formatDurationHMS(studyTotals.pdfSeconds)}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Terekam otomatis setiap kali Anda membuka modul PDF.
-                  </p>
+                  <p className="mt-1 text-xs text-slate-500">{sd.statPdfDesc}</p>
                 </div>
 
                 <div className="emboss-card rounded-3xl p-5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Durasi Menonton Video
+                      {sd.statVideoTitle}
                     </span>
-                    <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-md">
+                    <div
+                      className="lms-preserve-color flex h-10 w-10 items-center justify-center rounded-2xl shadow-md"
+                      style={{ background: videoIconBg, color: 'var(--lms-btn-text)' }}
+                    >
                       <Video className="h-5 w-5" />
                     </div>
                   </div>
                   <p className="mt-3 font-mono text-lg font-extrabold text-slate-900 sm:text-xl">
                     {formatDurationHMS(studyTotals.videoSeconds)}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Terekam otomatis saat memutar video pembelajaran inline.
-                  </p>
+                  <p className="mt-1 text-xs text-slate-500">{sd.statVideoDesc}</p>
                 </div>
 
                 <div className="emboss-card rounded-3xl p-5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Total Akumulasi Belajar
+                      {sd.statTotalTitle}
                     </span>
-                    <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md">
+                    <div
+                      className="lms-preserve-color flex h-10 w-10 items-center justify-center rounded-2xl shadow-md"
+                      style={{ background: totalIconBg, color: 'var(--lms-btn-text)' }}
+                    >
                       <Clock className="h-5 w-5" />
                     </div>
                   </div>
@@ -346,15 +501,13 @@ export const StudentDashboard: React.FC = () => {
               {/* Proporsi Visual Membaca vs Menonton */}
               <div className="emboss-card rounded-3xl p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-base font-extrabold text-slate-900">
-                    Proporsi & Riwayat Aktivitas Belajar
-                  </h3>
+                  <h3 className="text-base font-extrabold text-slate-900">{sd.activityHeading}</h3>
                   <button
                     type="button"
                     onClick={() => setSubMenu('materi')}
                     className="emboss-btn-primary rounded-xl px-3.5 py-2 text-xs font-bold"
                   >
-                    Lanjut Belajar Materi →
+                    {sd.activityCtaLabel}
                   </button>
                 </div>
 
@@ -376,15 +529,17 @@ export const StudentDashboard: React.FC = () => {
                       </div>
                       <div className="mt-1.5 flex h-4 w-full overflow-hidden rounded-full bg-slate-200 shadow-inner">
                         <div
-                          className="hero-gradient h-full transition-all"
+                          className="h-full transition-all"
                           style={{
                             width: `${(studyTotals.pdfSeconds / studyTotals.totalSeconds) * 100}%`,
+                            background: pdfIconBg,
                           }}
                         />
                         <div
-                          className="h-full bg-gradient-to-r from-amber-500 to-orange-500 transition-all"
+                          className="h-full transition-all"
                           style={{
                             width: `${(studyTotals.videoSeconds / studyTotals.totalSeconds) * 100}%`,
+                            background: videoIconBg,
                           }}
                         />
                       </div>
@@ -398,9 +553,11 @@ export const StudentDashboard: React.FC = () => {
                         >
                           <div className="flex min-w-0 items-center gap-3">
                             <span
-                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white ${
-                                log.jenis === 'Video' ? 'bg-amber-600' : 'hero-gradient'
-                              }`}
+                              className="lms-preserve-color flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                              style={{
+                                background: log.jenis === 'Video' ? videoIconBg : pdfIconBg,
+                                color: 'var(--lms-btn-text)',
+                              }}
                             >
                               {log.jenis === 'Video' ? (
                                 <Video className="h-4 w-4" />
@@ -428,8 +585,8 @@ export const StudentDashboard: React.FC = () => {
                   <div className="mt-4">
                     <StopMotionEmptyState
                       variant="books"
-                      title="Belum ada catatan durasi belajar"
-                      description="Mulai buka materi PDF atau Video di submenu Materi PDF & Video untuk merekam waktu belajar Anda secara otomatis."
+                      title={sd.activityEmptyTitle}
+                      description={sd.activityEmptyDesc}
                       action={
                         <button
                           type="button"
@@ -444,82 +601,23 @@ export const StudentDashboard: React.FC = () => {
                 )}
               </div>
 
-              {/* CMS Gallery / Banner Informasi */}
-              {dashboardGallery.length > 0 && (
-                <div className="space-y-3">
-                  <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-500">
-                    Informasi & Galeri PKBM YBTI
-                  </h3>
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    {dashboardGallery.map((g) => (
-                      <div
-                        key={g.id}
-                        className="emboss-card flex flex-col overflow-hidden rounded-3xl sm:flex-row"
-                      >
-                        <div className="aspect-[16/10] w-full shrink-0 bg-slate-200 sm:aspect-auto sm:w-44">
-                          <ResolvedImage
-                            fileRef={g.image}
-                            alt={g.title}
-                            className="h-full w-full object-cover"
-                          />
-                        </div>
-                        <div className="flex flex-col justify-center p-4">
-                          {g.badge && (
-                            <span className="mb-1.5 w-fit rounded-lg bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
-                              {g.badge}
-                            </span>
-                          )}
-                          <h4 className="text-sm font-extrabold text-slate-900">{g.title}</h4>
-                          <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                            {g.caption}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              {/* Informasi & Galeri PKBM YBTI (Diatur penuh via CMS Admin) */}
+              {gallerySectionNode}
             </div>
           )}
 
-          {/* === SUBMENU 2: MATERI PDF & VIDEO === */}
+          {/* === SUBMENU 2: MATERI PDF & VIDEO (STRICT PER JENJANG) === */}
           {subMenu === 'materi' && (
             <div className="space-y-5 animate-stop-motion-enter">
               <div className="emboss-card flex flex-col gap-3 rounded-3xl p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    {studentJenjang && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowAllJenjang(false);
-                            setMaterialSubjectFilter('Semua');
-                          }}
-                          className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
-                            !showAllJenjang
-                              ? 'hero-gradient text-white shadow-sm'
-                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                          }`}
-                        >
-                          Khusus {studentJenjang} ({ownJenjangMaterials.length})
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowAllJenjang(true);
-                            setMaterialSubjectFilter('Semua');
-                          }}
-                          className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
-                            showAllJenjang
-                              ? 'bg-amber-600 text-white shadow-sm'
-                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                          }`}
-                        >
-                          Semua Jenjang ({db.materials.length})
-                        </button>
-                      </>
-                    )}
+                    <span className="lms-badge-primary inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold">
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      {studentJenjang
+                        ? `Akses Khusus ${studentJenjang} (${jenjangMaterials.length} Materi)`
+                        : 'Jenjang Paket Belum Ditentukan'}
+                    </span>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -542,7 +640,7 @@ export const StudentDashboard: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void refreshFromCloud()}
-                      className="emboss-btn-soft inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-700"
+                      className="emboss-btn-soft inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold"
                     >
                       <RefreshCw
                         className={`h-3.5 w-3.5 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`}
@@ -560,9 +658,7 @@ export const StudentDashboard: React.FC = () => {
                         type="button"
                         onClick={() => setMaterialTypeFilter(t)}
                         className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
-                          materialTypeFilter === t
-                            ? 'hero-gradient text-white shadow-sm'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          materialTypeFilter === t ? 'lms-menu-item-active' : 'lms-menu-item'
                         }`}
                       >
                         {t === 'Semua' ? 'Semua Media' : t}
@@ -588,18 +684,33 @@ export const StudentDashboard: React.FC = () => {
                       type="text"
                       value={materialSearch}
                       onChange={(e) => setMaterialSearch(e.target.value)}
-                      placeholder="Cari materi pelajaran..."
+                      placeholder={sd.materiSearchPlaceholder}
                       className="emboss-input w-full rounded-xl py-2 pr-3 pl-9 text-xs"
                     />
                   </div>
                 </div>
               </div>
 
-              {filteredMaterials.length === 0 ? (
+              {!studentJenjang ? (
                 <StopMotionEmptyState
                   variant="books"
-                  title="Belum ada materi untuk filter ini"
-                  description="Materi akan tampil otomatis menyesuaikan Jenjang Paket Anda saat ditambahkan oleh Guru atau Admin. Anda juga bisa klik 'Semua Jenjang' atau 'Muat Ulang'."
+                  title="Jenjang Paket Anda belum ditentukan"
+                  description="Akses materi dikunci ketat per jenjang (Paket A, B, atau C). Silakan pilih Jenjang Paket Anda pada menu Profil & Biodata atau hubungi Admin."
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => setMainMenu('profil')}
+                      className="emboss-btn-primary rounded-2xl px-5 py-2.5 text-xs font-extrabold"
+                    >
+                      Atur Jenjang di Profil & Biodata
+                    </button>
+                  }
+                />
+              ) : filteredMaterials.length === 0 ? (
+                <StopMotionEmptyState
+                  variant="books"
+                  title={sd.materiEmptyTitle}
+                  description={sd.materiEmptyDesc}
                 />
               ) : (
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -608,22 +719,25 @@ export const StudentDashboard: React.FC = () => {
                       key={mat.id}
                       material={mat}
                       watchedSeconds={watchedMap.get(mat.id) || 0}
-                      onOpen={(item) => setActiveMaterial(item)}
+                      onOpen={handleOpenMaterial}
                     />
                   ))}
                 </div>
               )}
+
+              {/* Jika tab Statistik disembunyikan Admin, tetap tampilkan Galeri & Informasi di bawah Materi */}
+              {!sd.showTabStatistik && gallerySectionNode}
             </div>
           )}
 
           {/* === SUBMENU 3: LATIHAN SOAL UMUM === */}
-          {subMenu === 'latihan' && (
+          {subMenu === 'latihan' && sd.showTabLatihan && (
             <div className="space-y-5 animate-stop-motion-enter">
               {studentLatihan.length === 0 ? (
                 <StopMotionEmptyState
                   variant="exam"
-                  title="Belum ada latihan soal tersedia"
-                  description="Latihan soal umum untuk jenjang Anda belum diinput oleh Admin."
+                  title={sd.latihanEmptyTitle}
+                  description={sd.latihanEmptyDesc}
                 />
               ) : (
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -689,7 +803,7 @@ export const StudentDashboard: React.FC = () => {
 
                           <button
                             type="button"
-                            onClick={() => setActiveAssessment(item)}
+                            onClick={() => handleStartAssessment(item)}
                             className="emboss-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold"
                           >
                             <Play className="h-3.5 w-3.5" />
@@ -750,13 +864,13 @@ export const StudentDashboard: React.FC = () => {
           )}
 
           {/* === SUBMENU 4: UJIAN TERJADWAL === */}
-          {subMenu === 'ujian' && (
+          {subMenu === 'ujian' && sd.showTabUjian && (
             <div className="space-y-5 animate-stop-motion-enter">
               {studentUjian.length === 0 ? (
                 <StopMotionEmptyState
                   variant="graduation"
-                  title="Belum ada Ujian yang dijadwalkan"
-                  description="Ujian hanya akan aktif setelah diinput dan dijadwalkan oleh Admin PKBM YBTI untuk jenjang Anda."
+                  title={sd.ujianEmptyTitle}
+                  description={sd.ujianEmptyDesc}
                 />
               ) : (
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -807,7 +921,7 @@ export const StudentDashboard: React.FC = () => {
                             <p className="mt-1 text-xs text-slate-500">{exam.description}</p>
                           )}
 
-                          <div className="mt-4 space-y-1.5 rounded-2xl bg-slate-50 p-3 text-xs text-slate-600 border border-slate-200/60">
+                          <div className="mt-4 space-y-1.5 rounded-2xl border border-slate-200/60 bg-slate-50 p-3 text-xs text-slate-600">
                             <div className="flex justify-between">
                               <span>Mulai:</span>
                               <span className="font-mono font-bold text-slate-800">
@@ -861,7 +975,7 @@ export const StudentDashboard: React.FC = () => {
                           ) : canStart ? (
                             <button
                               type="button"
-                              onClick={() => setActiveAssessment(exam)}
+                              onClick={() => handleStartAssessment(exam)}
                               className="emboss-btn-primary flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-extrabold"
                             >
                               <Play className="h-4 w-4" /> Mulai Kerjakan Ujian Sekarang

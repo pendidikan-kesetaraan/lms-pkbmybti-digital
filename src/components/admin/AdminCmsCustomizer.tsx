@@ -1,9 +1,13 @@
 import React, { useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   Cloud,
+  Edit3,
   Eye,
   GraduationCap,
   Image as ImageIcon,
+  LayoutDashboard,
   Palette,
   Plus,
   RotateCcw,
@@ -12,15 +16,22 @@ import {
   Trash2,
   Type,
   Upload,
+  X,
 } from 'lucide-react';
-import type { CmsColors, CmsMenuLabels, StoredFileRef } from '../../types/lms';
+import type {
+  CmsColors,
+  CmsMenuLabels,
+  GalleryItem,
+  StoredFileRef,
+  StudentDashboardCms,
+} from '../../types/lms';
 import { useLms } from '../../context/LmsContext';
-import { normalizeCmsColors } from '../../services/seedData';
+import { normalizeCmsColors, normalizeStudentDashboardCms } from '../../services/seedData';
 import { saveFileToIndexedDb } from '../../services/storage/indexedDb';
 import { createId } from '../../utils/formatters';
 import { ResolvedImage } from '../shared/StopMotionUI';
 
-type CmsTab = 'identitas' | 'warna' | 'background' | 'galeri';
+type CmsTab = 'warna' | 'siswa_ui' | 'galeri' | 'identitas' | 'background';
 type BgPageKey = 'login' | 'siswa' | 'admin' | 'guru';
 
 const COLOR_PRESETS: { name: string; colors: Required<CmsColors> }[] = [
@@ -165,8 +176,9 @@ export const AdminCmsCustomizer: React.FC = () => {
   const { db, syncStatus, updateCms, saveCmsNow, resetCmsToDefault, pushToast } = useLms();
   const cms = db.cmsConfig;
   const activeColors = normalizeCmsColors(cms.colors);
+  const sd = normalizeStudentDashboardCms(cms.studentDashboard);
 
-  const [activeTab, setActiveTab] = useState<CmsTab>('warna');
+  const [activeTab, setActiveTab] = useState<CmsTab>('siswa_ui');
   const [logoUrlInput, setLogoUrlInput] = useState('');
   const [bgUrlInputs, setBgUrlInputs] = useState<Record<BgPageKey, string>>({
     login: '',
@@ -175,7 +187,8 @@ export const AdminCmsCustomizer: React.FC = () => {
     guru: '',
   });
 
-  // New Gallery Form
+  // Add / Edit Gallery Form
+  const [editingGalleryId, setEditingGalleryId] = useState<string | null>(null);
   const [newGalTitle, setNewGalTitle] = useState('');
   const [newGalCaption, setNewGalCaption] = useState('');
   const [newGalBadge, setNewGalBadge] = useState('Informasi');
@@ -183,6 +196,16 @@ export const AdminCmsCustomizer: React.FC = () => {
   const [newGalFileRef, setNewGalFileRef] = useState<StoredFileRef | null>(null);
   const [newGalOnLogin, setNewGalOnLogin] = useState(true);
   const [newGalOnDash, setNewGalOnDash] = useState(true);
+
+  const updateStudentDashboard = (patch: Partial<StudentDashboardCms>) => {
+    updateCms((prev) => ({
+      ...prev,
+      studentDashboard: {
+        ...normalizeStudentDashboardCms(prev.studentDashboard),
+        ...patch,
+      },
+    }));
+  };
 
   const handleLogoFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -262,28 +285,66 @@ export const AdminCmsCustomizer: React.FC = () => {
     if (!file) return;
     const ref = await saveFileToIndexedDb(file);
     setNewGalFileRef(ref);
+    setNewGalUrl('');
     e.target.value = '';
   };
 
-  const handleAddGalleryItem = (e: React.FormEvent) => {
+  const resetGalleryForm = () => {
+    setEditingGalleryId(null);
+    setNewGalTitle('');
+    setNewGalCaption('');
+    setNewGalBadge('Informasi');
+    setNewGalUrl('');
+    setNewGalFileRef(null);
+    setNewGalOnLogin(true);
+    setNewGalOnDash(true);
+  };
+
+  const handleStartEditGallery = (g: GalleryItem) => {
+    setEditingGalleryId(g.id);
+    setNewGalTitle(g.title);
+    setNewGalCaption(g.caption);
+    setNewGalBadge(g.badge || '');
+    setNewGalFileRef(g.image);
+    setNewGalUrl(g.image?.source === 'url' ? g.image.url || '' : '');
+    setNewGalOnLogin(g.showOnLogin);
+    setNewGalOnDash(g.showOnDashboard);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleMoveGallery = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= cms.gallery.length) return;
+    updateCms((prev) => {
+      const next = [...prev.gallery];
+      const [moved] = next.splice(index, 1);
+      next.splice(target, 0, moved);
+      return { ...prev, gallery: next };
+    });
+  };
+
+  const handleSubmitGalleryItem = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newGalTitle.trim()) {
       pushToast({ type: 'error', title: 'Judul foto / banner wajib diisi.' });
       return;
     }
-    const imageRef: StoredFileRef | null =
-      newGalFileRef ||
-      (newGalUrl.trim()
-        ? {
-            id: createId('gal_url'),
-            name: 'gallery-image',
-            mimeType: 'image/jpeg',
-            size: 0,
-            uploadedAt: new Date().toISOString(),
-            source: 'url',
-            url: newGalUrl.trim(),
-          }
-        : null);
+
+    const urlTrimmed = newGalUrl.trim();
+    let imageRef: StoredFileRef | null = null;
+    if (urlTrimmed && (!newGalFileRef || newGalFileRef.url !== urlTrimmed)) {
+      imageRef = {
+        id: createId('gal_url'),
+        name: 'gallery-image',
+        mimeType: 'image/jpeg',
+        size: 0,
+        uploadedAt: new Date().toISOString(),
+        source: 'url',
+        url: urlTrimmed,
+      };
+    } else if (newGalFileRef) {
+      imageRef = newGalFileRef;
+    }
 
     if (!imageRef) {
       pushToast({
@@ -293,27 +354,51 @@ export const AdminCmsCustomizer: React.FC = () => {
       return;
     }
 
-    updateCms((prev) => ({
-      ...prev,
-      gallery: [
-        {
-          id: createId('gal'),
-          title: newGalTitle.trim(),
-          caption: newGalCaption.trim(),
-          badge: newGalBadge.trim() || undefined,
-          image: imageRef,
-          showOnLogin: newGalOnLogin,
-          showOnDashboard: newGalOnDash,
-        },
-        ...prev.gallery,
-      ],
-    }));
+    if (editingGalleryId) {
+      updateCms((prev) => ({
+        ...prev,
+        gallery: prev.gallery.map((item) =>
+          item.id === editingGalleryId
+            ? {
+                ...item,
+                title: newGalTitle.trim(),
+                caption: newGalCaption.trim(),
+                badge: newGalBadge.trim() || undefined,
+                image: imageRef,
+                showOnLogin: newGalOnLogin,
+                showOnDashboard: newGalOnDash,
+              }
+            : item
+        ),
+      }));
+      pushToast({
+        type: 'success',
+        title: 'Item Informasi & Galeri diperbarui!',
+        description: 'Perubahan langsung tampil di Dashboard Siswa & Halaman Login.',
+      });
+    } else {
+      updateCms((prev) => ({
+        ...prev,
+        gallery: [
+          {
+            id: createId('gal'),
+            title: newGalTitle.trim(),
+            caption: newGalCaption.trim(),
+            badge: newGalBadge.trim() || undefined,
+            image: imageRef,
+            showOnLogin: newGalOnLogin,
+            showOnDashboard: newGalOnDash,
+          },
+          ...prev.gallery,
+        ],
+      }));
+      pushToast({
+        type: 'success',
+        title: 'Item Informasi & Galeri berhasil ditambahkan!',
+      });
+    }
 
-    setNewGalTitle('');
-    setNewGalCaption('');
-    setNewGalUrl('');
-    setNewGalFileRef(null);
-    pushToast({ type: 'success', title: 'Item Galeri / Banner berhasil ditambahkan!' });
+    resetGalleryForm();
   };
 
   const handleUpdateColor = (key: keyof Required<CmsColors>, value: string) => {
@@ -332,7 +417,7 @@ export const AdminCmsCustomizer: React.FC = () => {
       pushToast({
         type: 'success',
         title: 'Seluruh tampilan CMS tersinkron ke Cloud!',
-        description: 'Perubahan langsung aktif di Dashboard Admin, Guru, Siswa, dan Halaman Login.',
+        description: 'Perubahan langsung aktif di Dashboard Siswa, Guru, Admin, dan Login.',
       });
     }
   };
@@ -420,17 +505,18 @@ export const AdminCmsCustomizer: React.FC = () => {
           <div className="flex flex-wrap gap-1.5">
             {(
               [
+                ['siswa_ui', 'Elemen Dashboard Siswa', <LayoutDashboard key="s" className="h-4 w-4" />],
+                ['galeri', 'Informasi & Galeri', <Sparkles key="g" className="h-4 w-4" />],
                 ['warna', 'Warna Semua Elemen', <Palette key="w" className="h-4 w-4" />],
                 ['identitas', 'Identitas, Logo & Menu', <Type key="i" className="h-4 w-4" />],
-                ['background', 'Background Per Halaman', <ImageIcon key="b" className="h-4 w-4" />],
-                ['galeri', 'Galeri & Banner', <Sparkles key="g" className="h-4 w-4" />],
+                ['background', 'Background Halaman', <ImageIcon key="b" className="h-4 w-4" />],
               ] as const
             ).map(([id, label, icon]) => (
               <button
                 key={id}
                 type="button"
                 onClick={() => setActiveTab(id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold transition-all ${
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold transition-all ${
                   activeTab === id ? 'lms-menu-item-active' : 'lms-menu-item'
                 }`}
               >
@@ -454,10 +540,11 @@ export const AdminCmsCustomizer: React.FC = () => {
               onClick={() => {
                 if (
                   window.confirm(
-                    'Kembalikan seluruh pengaturan tampilan CMS (warna, teks, logo, background, galeri) ke default?'
+                    'Kembalikan seluruh pengaturan tampilan CMS (warna, elemen siswa, teks, logo, background, galeri) ke default?'
                   )
                 ) {
                   resetCmsToDefault();
+                  resetGalleryForm();
                   pushToast({
                     type: 'info',
                     title: 'Tampilan CMS berhasil di-reset ke Default!',
@@ -471,7 +558,493 @@ export const AdminCmsCustomizer: React.FC = () => {
           </div>
         </div>
 
-        {/* === TAB 1: IDENTITAS, LOGO & LABEL MENU === */}
+        {/* === TAB BARU: KONTROL SEMUA ELEMEN DASHBOARD SISWA === */}
+        {activeTab === 'siswa_ui' && (
+          <div className="space-y-5">
+            {/* 1. Banner Sambutan & Pengumuman Siswa */}
+            <div className="emboss-card rounded-3xl p-5 sm:p-6 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    1. Banner Sambutan & Pengumuman Dashboard Siswa
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Ubah teks, warna gradasi khusus banner, serta aktifkan kotak pengumuman penting di bagian atas Dashboard Siswa.
+                  </p>
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-extrabold text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={sd.showWelcomeBanner}
+                    onChange={(e) => updateStudentDashboard({ showWelcomeBanner: e.target.checked })}
+                    className="rounded accent-indigo-700"
+                  />
+                  Tampilkan Banner
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                    Label Badge Kurikulum
+                  </label>
+                  <input
+                    type="text"
+                    value={sd.curriculumBadgePrefix}
+                    onChange={(e) =>
+                      updateStudentDashboard({ curriculumBadgePrefix: e.target.value })
+                    }
+                    className="emboss-input w-full rounded-xl px-3 py-2 text-xs font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                    Kata Sapaan (diikuti Nama Siswa)
+                  </label>
+                  <input
+                    type="text"
+                    value={sd.greetingPrefix}
+                    onChange={(e) => updateStudentDashboard({ greetingPrefix: e.target.value })}
+                    className="emboss-input w-full rounded-xl px-3 py-2 text-xs font-semibold"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="mb-1 block text-xs font-bold text-slate-700">
+                    Deskripsi Banner Sambutan Siswa
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={sd.welcomeSubtitle}
+                    onChange={(e) => updateStudentDashboard({ welcomeSubtitle: e.target.value })}
+                    className="emboss-input w-full rounded-xl px-3 py-2 text-xs"
+                  />
+                </div>
+
+                {/* Warna khusus Banner Siswa */}
+                <div className="emboss-inset flex items-center justify-between gap-2 rounded-2xl p-3">
+                  <div>
+                    <p className="text-xs font-extrabold text-slate-800">Gradasi Banner Awal</p>
+                    <p className="text-[10px] text-slate-500">
+                      {sd.bannerFromColor || 'Ikut Tema Utama'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="color"
+                      value={sd.bannerFromColor || activeColors.gradFrom}
+                      onChange={(e) => updateStudentDashboard({ bannerFromColor: e.target.value })}
+                      className="lms-preserve-color h-8 w-10 cursor-pointer rounded-lg border border-slate-300 bg-transparent p-0.5"
+                    />
+                    {sd.bannerFromColor && (
+                      <button
+                        type="button"
+                        onClick={() => updateStudentDashboard({ bannerFromColor: '' })}
+                        className="rounded-lg px-2 py-1 text-[10px] font-bold text-rose-600"
+                      >
+                        Auto
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="emboss-inset flex items-center justify-between gap-2 rounded-2xl p-3">
+                  <div>
+                    <p className="text-xs font-extrabold text-slate-800">Gradasi Banner Akhir</p>
+                    <p className="text-[10px] text-slate-500">
+                      {sd.bannerToColor || 'Ikut Tema Utama'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="color"
+                      value={sd.bannerToColor || activeColors.gradTo}
+                      onChange={(e) => updateStudentDashboard({ bannerToColor: e.target.value })}
+                      className="lms-preserve-color h-8 w-10 cursor-pointer rounded-lg border border-slate-300 bg-transparent p-0.5"
+                    />
+                    {sd.bannerToColor && (
+                      <button
+                        type="button"
+                        onClick={() => updateStudentDashboard({ bannerToColor: '' })}
+                        className="rounded-lg px-2 py-1 text-[10px] font-bold text-rose-600"
+                      >
+                        Auto
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="emboss-inset flex items-center justify-between gap-2 rounded-2xl p-3 md:col-span-2">
+                  <div>
+                    <p className="text-xs font-extrabold text-slate-800">Warna Teks Banner Siswa</p>
+                    <p className="font-mono text-[10px] text-slate-500">{sd.bannerTextColor}</p>
+                  </div>
+                  <input
+                    type="color"
+                    value={sd.bannerTextColor || '#FFFFFF'}
+                    onChange={(e) => updateStudentDashboard({ bannerTextColor: e.target.value })}
+                    className="lms-preserve-color h-8 w-10 cursor-pointer rounded-lg border border-slate-300 bg-transparent p-0.5"
+                  />
+                </div>
+              </div>
+
+              {/* Kotak Pengumuman Penting Siswa */}
+              <div className="rounded-2xl border border-slate-200 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-extrabold text-slate-900">
+                    Kotak Pengumuman Khusus Siswa (Banner Informasi Atas)
+                  </p>
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={sd.announcementEnabled}
+                      onChange={(e) =>
+                        updateStudentDashboard({ announcementEnabled: e.target.checked })
+                      }
+                      className="rounded accent-indigo-700"
+                    />
+                    Aktifkan Pengumuman
+                  </label>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    value={sd.announcementTitle}
+                    onChange={(e) => updateStudentDashboard({ announcementTitle: e.target.value })}
+                    placeholder="Judul Pengumuman..."
+                    className="emboss-input rounded-xl px-3 py-2 text-xs font-bold"
+                  />
+                  <div className="flex items-center gap-2">
+                    <label className="flex flex-1 items-center justify-between rounded-xl border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold">
+                      <span>BG</span>
+                      <input
+                        type="color"
+                        value={sd.announcementBg || '#FEF3C7'}
+                        onChange={(e) => updateStudentDashboard({ announcementBg: e.target.value })}
+                        className="lms-preserve-color h-6 w-8 cursor-pointer rounded border-0 bg-transparent"
+                      />
+                    </label>
+                    <label className="flex flex-1 items-center justify-between rounded-xl border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold">
+                      <span>Teks</span>
+                      <input
+                        type="color"
+                        value={sd.announcementTextColor || '#92400E'}
+                        onChange={(e) =>
+                          updateStudentDashboard({ announcementTextColor: e.target.value })
+                        }
+                        className="lms-preserve-color h-6 w-8 cursor-pointer rounded border-0 bg-transparent"
+                      />
+                    </label>
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={sd.announcementText}
+                    onChange={(e) => updateStudentDashboard({ announcementText: e.target.value })}
+                    placeholder="Isi pengumuman untuk seluruh siswa (mis. Jadwal ujian, info daftar ulang, dll)..."
+                    className="emboss-input rounded-xl px-3 py-2 text-xs sm:col-span-2"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Tab Submenu Ruang Belajar Siswa */}
+            <div className="emboss-card rounded-3xl p-5 sm:p-6 space-y-4">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  2. Label & Visibilitas Tab Submenu Siswa
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Ganti nama 4 tab utama di Ruang Belajar Siswa atau sembunyikan tab yang belum dibutuhkan.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="emboss-inset rounded-2xl p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-500">Tab 1 (Statistik)</span>
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-bold">
+                      <input
+                        type="checkbox"
+                        checked={sd.showTabStatistik}
+                        onChange={(e) =>
+                          updateStudentDashboard({ showTabStatistik: e.target.checked })
+                        }
+                        className="rounded accent-indigo-700"
+                      />
+                      Tampil
+                    </label>
+                  </div>
+                  <input
+                    type="text"
+                    value={sd.tabStatistikLabel}
+                    onChange={(e) => updateStudentDashboard({ tabStatistikLabel: e.target.value })}
+                    className="emboss-input w-full rounded-xl px-3 py-1.5 text-xs font-bold"
+                  />
+                </div>
+
+                <div className="emboss-inset rounded-2xl p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-500">Tab 2 (Materi — Wajib)</span>
+                    <span className="text-[10px] font-extrabold text-emerald-700">Selalu Aktif</span>
+                  </div>
+                  <input
+                    type="text"
+                    value={sd.tabMateriLabel}
+                    onChange={(e) => updateStudentDashboard({ tabMateriLabel: e.target.value })}
+                    className="emboss-input w-full rounded-xl px-3 py-1.5 text-xs font-bold"
+                  />
+                </div>
+
+                <div className="emboss-inset rounded-2xl p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-500">Tab 3 (Latihan Soal)</span>
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-bold">
+                      <input
+                        type="checkbox"
+                        checked={sd.showTabLatihan}
+                        onChange={(e) =>
+                          updateStudentDashboard({ showTabLatihan: e.target.checked })
+                        }
+                        className="rounded accent-indigo-700"
+                      />
+                      Tampil
+                    </label>
+                  </div>
+                  <input
+                    type="text"
+                    value={sd.tabLatihanLabel}
+                    onChange={(e) => updateStudentDashboard({ tabLatihanLabel: e.target.value })}
+                    className="emboss-input w-full rounded-xl px-3 py-1.5 text-xs font-bold"
+                  />
+                </div>
+
+                <div className="emboss-inset rounded-2xl p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-500">Tab 4 (Ujian Terjadwal)</span>
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-bold">
+                      <input
+                        type="checkbox"
+                        checked={sd.showTabUjian}
+                        onChange={(e) => updateStudentDashboard({ showTabUjian: e.target.checked })}
+                        className="rounded accent-indigo-700"
+                      />
+                      Tampil
+                    </label>
+                  </div>
+                  <input
+                    type="text"
+                    value={sd.tabUjianLabel}
+                    onChange={(e) => updateStudentDashboard({ tabUjianLabel: e.target.value })}
+                    className="emboss-input w-full rounded-xl px-3 py-1.5 text-xs font-bold"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 3. Kartu Statistik Durasi & Aktivitas Belajar */}
+            <div className="emboss-card rounded-3xl p-5 sm:p-6 space-y-4">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  3. Kartu Statistik Durasi, Warna Ikon & Riwayat Belajar
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Atur judul, deskripsi, dan warna ikon untuk 3 kartu statistik serta judul & tombol riwayat belajar.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                    Judul Kartu 1 (PDF)
+                  </label>
+                  <input
+                    type="text"
+                    value={sd.statPdfTitle}
+                    onChange={(e) => updateStudentDashboard({ statPdfTitle: e.target.value })}
+                    className="emboss-input w-full rounded-xl px-3 py-1.5 text-xs font-semibold"
+                  />
+                </div>
+                <div className="flex items-end gap-2">
+                  <div className="flex-1">
+                    <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                      Deskripsi Kartu 1
+                    </label>
+                    <input
+                      type="text"
+                      value={sd.statPdfDesc}
+                      onChange={(e) => updateStudentDashboard({ statPdfDesc: e.target.value })}
+                      className="emboss-input w-full rounded-xl px-3 py-1.5 text-xs"
+                    />
+                  </div>
+                  <input
+                    type="color"
+                    title="Warna Ikon PDF"
+                    value={sd.statPdfIconBg || activeColors.gradFrom}
+                    onChange={(e) => updateStudentDashboard({ statPdfIconBg: e.target.value })}
+                    className="lms-preserve-color h-9 w-10 shrink-0 cursor-pointer rounded-xl border border-slate-300 bg-transparent p-0.5"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                    Judul Kartu 2 (Video)
+                  </label>
+                  <input
+                    type="text"
+                    value={sd.statVideoTitle}
+                    onChange={(e) => updateStudentDashboard({ statVideoTitle: e.target.value })}
+                    className="emboss-input w-full rounded-xl px-3 py-1.5 text-xs font-semibold"
+                  />
+                </div>
+                <div className="flex items-end gap-2">
+                  <div className="flex-1">
+                    <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                      Deskripsi Kartu 2
+                    </label>
+                    <input
+                      type="text"
+                      value={sd.statVideoDesc}
+                      onChange={(e) => updateStudentDashboard({ statVideoDesc: e.target.value })}
+                      className="emboss-input w-full rounded-xl px-3 py-1.5 text-xs"
+                    />
+                  </div>
+                  <input
+                    type="color"
+                    title="Warna Ikon Video"
+                    value={sd.statVideoIconBg || activeColors.accent}
+                    onChange={(e) => updateStudentDashboard({ statVideoIconBg: e.target.value })}
+                    className="lms-preserve-color h-9 w-10 shrink-0 cursor-pointer rounded-xl border border-slate-300 bg-transparent p-0.5"
+                  />
+                </div>
+
+                <div className="flex items-end gap-2 md:col-span-2">
+                  <div className="flex-1">
+                    <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                      Judul Kartu 3 (Total Akumulasi)
+                    </label>
+                    <input
+                      type="text"
+                      value={sd.statTotalTitle}
+                      onChange={(e) => updateStudentDashboard({ statTotalTitle: e.target.value })}
+                      className="emboss-input w-full rounded-xl px-3 py-1.5 text-xs font-semibold"
+                    />
+                  </div>
+                  <input
+                    type="color"
+                    title="Warna Ikon Total"
+                    value={sd.statTotalIconBg || activeColors.success}
+                    onChange={(e) => updateStudentDashboard({ statTotalIconBg: e.target.value })}
+                    className="lms-preserve-color h-9 w-10 shrink-0 cursor-pointer rounded-xl border border-slate-300 bg-transparent p-0.5"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                    Judul Kotak Proporsi & Riwayat
+                  </label>
+                  <input
+                    type="text"
+                    value={sd.activityHeading}
+                    onChange={(e) => updateStudentDashboard({ activityHeading: e.target.value })}
+                    className="emboss-input w-full rounded-xl px-3 py-1.5 text-xs font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                    Label Tombol Lanjut Belajar
+                  </label>
+                  <input
+                    type="text"
+                    value={sd.activityCtaLabel}
+                    onChange={(e) => updateStudentDashboard({ activityCtaLabel: e.target.value })}
+                    className="emboss-input w-full rounded-xl px-3 py-1.5 text-xs font-semibold"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 4. Teks Halaman Profil & Pesan Kosong Materi / Latihan / Ujian */}
+            <div className="emboss-card rounded-3xl p-5 sm:p-6 space-y-4">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  4. Teks Profil Siswa, Pencarian & Pesan Kosong
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Kustomisasi teks judul halaman Profil & Biodata serta pesan saat materi/latihan/ujian belum ada.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                    Judul Halaman Profil Siswa
+                  </label>
+                  <input
+                    type="text"
+                    value={sd.profilTitle}
+                    onChange={(e) => updateStudentDashboard({ profilTitle: e.target.value })}
+                    className="emboss-input w-full rounded-xl px-3 py-1.5 text-xs font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                    Placeholder Cari Materi
+                  </label>
+                  <input
+                    type="text"
+                    value={sd.materiSearchPlaceholder}
+                    onChange={(e) =>
+                      updateStudentDashboard({ materiSearchPlaceholder: e.target.value })
+                    }
+                    className="emboss-input w-full rounded-xl px-3 py-1.5 text-xs"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                    Subjudul Halaman Profil Siswa
+                  </label>
+                  <input
+                    type="text"
+                    value={sd.profilSubtitle}
+                    onChange={(e) => updateStudentDashboard({ profilSubtitle: e.target.value })}
+                    className="emboss-input w-full rounded-xl px-3 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                    Judul Kosong Materi
+                  </label>
+                  <input
+                    type="text"
+                    value={sd.materiEmptyTitle}
+                    onChange={(e) => updateStudentDashboard({ materiEmptyTitle: e.target.value })}
+                    className="emboss-input w-full rounded-xl px-3 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                    Judul Kosong Latihan Soal
+                  </label>
+                  <input
+                    type="text"
+                    value={sd.latihanEmptyTitle}
+                    onChange={(e) => updateStudentDashboard({ latihanEmptyTitle: e.target.value })}
+                    className="emboss-input w-full rounded-xl px-3 py-1.5 text-xs"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                    Judul Kosong Ujian Terjadwal
+                  </label>
+                  <input
+                    type="text"
+                    value={sd.ujianEmptyTitle}
+                    onChange={(e) => updateStudentDashboard({ ujianEmptyTitle: e.target.value })}
+                    className="emboss-input w-full rounded-xl px-3 py-1.5 text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* === TAB IDENTITAS, LOGO & LABEL MENU === */}
         {activeTab === 'identitas' && (
           <div className="space-y-5">
             <div className="emboss-card rounded-3xl p-5 sm:p-6">
@@ -523,15 +1096,11 @@ export const AdminCmsCustomizer: React.FC = () => {
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-xs font-bold text-slate-700">
-                    Judul LMS
-                  </label>
+                  <label className="mb-1.5 block text-xs font-bold text-slate-700">Judul LMS</label>
                   <input
                     type="text"
                     value={cms.title}
-                    onChange={(e) =>
-                      updateCms((prev) => ({ ...prev, title: e.target.value }))
-                    }
+                    onChange={(e) => updateCms((prev) => ({ ...prev, title: e.target.value }))}
                     className="emboss-input w-full rounded-xl px-3.5 py-2 text-sm font-bold"
                   />
                 </div>
@@ -543,9 +1112,7 @@ export const AdminCmsCustomizer: React.FC = () => {
                   <input
                     type="text"
                     value={cms.subtitle}
-                    onChange={(e) =>
-                      updateCms((prev) => ({ ...prev, subtitle: e.target.value }))
-                    }
+                    onChange={(e) => updateCms((prev) => ({ ...prev, subtitle: e.target.value }))}
                     className="emboss-input w-full rounded-xl px-3.5 py-2 text-sm"
                   />
                 </div>
@@ -571,9 +1138,7 @@ export const AdminCmsCustomizer: React.FC = () => {
                   <input
                     type="text"
                     value={cms.footerText}
-                    onChange={(e) =>
-                      updateCms((prev) => ({ ...prev, footerText: e.target.value }))
-                    }
+                    onChange={(e) => updateCms((prev) => ({ ...prev, footerText: e.target.value }))}
                     className="emboss-input w-full rounded-xl px-3.5 py-2 text-sm"
                   />
                 </div>
@@ -609,7 +1174,7 @@ export const AdminCmsCustomizer: React.FC = () => {
           </div>
         )}
 
-        {/* === TAB 2: PALET WARNA SEMUA ELEMEN === */}
+        {/* === TAB WARNA SEMUA ELEMEN === */}
         {activeTab === 'warna' && (
           <div className="space-y-5">
             <div className="emboss-card rounded-3xl p-5 sm:p-6">
@@ -709,7 +1274,7 @@ export const AdminCmsCustomizer: React.FC = () => {
           </div>
         )}
 
-        {/* === TAB 3: BACKGROUND GAMBAR PER HALAMAN === */}
+        {/* === TAB BACKGROUND GAMBAR PER HALAMAN === */}
         {activeTab === 'background' && (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {bgPages.map((pg) => {
@@ -844,20 +1409,89 @@ export const AdminCmsCustomizer: React.FC = () => {
           </div>
         )}
 
-        {/* === TAB 4: GALERI FOTO & BANNER INFORMASI === */}
+        {/* === TAB INFORMASI & GALERI PKBM YBTI (FULL EDIT / ADD / REORDER / DELETE) === */}
         {activeTab === 'galeri' && (
           <div className="space-y-5">
-            <form onSubmit={handleAddGalleryItem} className="emboss-card rounded-3xl p-5 space-y-4">
-              <h3 className="text-base font-extrabold text-slate-900">
-                Tambah Foto Dokumentasi / Banner Informasi
-              </h3>
+            {/* Pengaturan Header Bagian Informasi & Galeri di Dashboard Siswa */}
+            <div className="emboss-card rounded-3xl p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900">
+                    Pengaturan Bagian Informasi & Galeri di Dashboard Siswa
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Ubah judul bagian atau sembunyikan seluruh bagian Informasi & Galeri di Dashboard Siswa.
+                  </p>
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-extrabold text-slate-800">
+                  <input
+                    type="checkbox"
+                    checked={sd.showGallerySection}
+                    onChange={(e) =>
+                      updateStudentDashboard({ showGallerySection: e.target.checked })
+                    }
+                    className="rounded accent-indigo-700"
+                  />
+                  Tampilkan di Dashboard Siswa
+                </label>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                    Judul Bagian (Default: Informasi & Galeri PKBM YBTI)
+                  </label>
+                  <input
+                    type="text"
+                    value={sd.gallerySectionTitle}
+                    onChange={(e) =>
+                      updateStudentDashboard({ gallerySectionTitle: e.target.value })
+                    }
+                    className="emboss-input w-full rounded-xl px-3 py-2 text-xs font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                    Subjudul / Keterangan Tambahan (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={sd.gallerySectionSubtitle}
+                    onChange={(e) =>
+                      updateStudentDashboard({ gallerySectionSubtitle: e.target.value })
+                    }
+                    placeholder="Contoh: Kegiatan & info terbaru warga belajar..."
+                    className="emboss-input w-full rounded-xl px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Form Tambah / Edit Item Informasi & Galeri */}
+            <form onSubmit={handleSubmitGalleryItem} className="emboss-card rounded-3xl p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-base font-extrabold text-slate-900">
+                  {editingGalleryId
+                    ? 'Edit Item Informasi & Galeri'
+                    : 'Tambah Foto Dokumentasi / Banner Informasi'}
+                </h3>
+                {editingGalleryId && (
+                  <button
+                    type="button"
+                    onClick={resetGalleryForm}
+                    className="emboss-btn-soft inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold"
+                  >
+                    <X className="h-3.5 w-3.5" /> Batal Edit
+                  </button>
+                )}
+              </div>
+
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <input
                   type="text"
                   value={newGalTitle}
                   onChange={(e) => setNewGalTitle(e.target.value)}
                   placeholder="Judul dokumentasi / pengumuman *"
-                  className="emboss-input rounded-xl px-3.5 py-2 text-sm"
+                  className="emboss-input rounded-xl px-3.5 py-2 text-sm font-semibold"
                 />
                 <input
                   type="text"
@@ -876,7 +1510,7 @@ export const AdminCmsCustomizer: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-2 md:col-span-2">
                   <label className="emboss-btn-soft inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-indigo-800">
                     <Upload className="h-3.5 w-3.5" />
-                    {newGalFileRef ? `Terpilih: ${newGalFileRef.name}` : 'Unggah Foto'}
+                    {newGalFileRef ? `Foto: ${newGalFileRef.name}` : 'Unggah Foto'}
                     <input
                       type="file"
                       accept="image/*"
@@ -888,7 +1522,7 @@ export const AdminCmsCustomizer: React.FC = () => {
                     type="text"
                     value={newGalUrl}
                     onChange={(e) => setNewGalUrl(e.target.value)}
-                    placeholder="Atau tempel URL gambar..."
+                    placeholder="Atau tempel URL gambar baru..."
                     className="emboss-input flex-1 min-w-[180px] rounded-xl px-3 py-2 text-xs"
                   />
                 </div>
@@ -920,16 +1554,20 @@ export const AdminCmsCustomizer: React.FC = () => {
                   type="submit"
                   className="emboss-btn-primary inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold"
                 >
-                  <Plus className="h-4 w-4" /> Tambah ke Galeri
+                  {editingGalleryId ? <Save className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                  {editingGalleryId ? 'Simpan Perubahan Item' : 'Tambah ke Informasi & Galeri'}
                 </button>
               </div>
             </form>
 
+            {/* Daftar Item Informasi & Galeri dengan Edit, Urutkan, Toggle, & Hapus */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {cms.gallery.map((g) => (
+              {cms.gallery.map((g, idx) => (
                 <div
                   key={g.id}
-                  className="emboss-card overflow-hidden rounded-3xl flex flex-col"
+                  className={`emboss-card flex flex-col overflow-hidden rounded-3xl ${
+                    editingGalleryId === g.id ? 'ring-2 ring-amber-500' : ''
+                  }`}
                 >
                   <div className="relative aspect-[16/9] bg-slate-200">
                     <ResolvedImage
@@ -938,7 +1576,7 @@ export const AdminCmsCustomizer: React.FC = () => {
                       className="h-full w-full object-cover"
                     />
                     {g.badge && (
-                      <span className="absolute top-2.5 left-2.5 rounded-lg bg-slate-900/75 px-2 py-0.5 text-[10px] font-bold text-white">
+                      <span className="lms-preserve-color absolute top-2.5 left-2.5 rounded-lg bg-slate-900/75 px-2 py-0.5 text-[10px] font-bold text-white">
                         {g.badge}
                       </span>
                     )}
@@ -948,8 +1586,8 @@ export const AdminCmsCustomizer: React.FC = () => {
                       <h4 className="text-sm font-extrabold text-slate-900">{g.title}</h4>
                       <p className="mt-1 text-xs text-slate-500">{g.caption}</p>
                     </div>
-                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px]">
-                      <div className="flex gap-2">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-[11px]">
+                      <div className="flex flex-wrap gap-1.5">
                         <button
                           type="button"
                           onClick={() =>
@@ -986,22 +1624,52 @@ export const AdminCmsCustomizer: React.FC = () => {
                               : 'bg-slate-100 text-slate-400'
                           }`}
                         >
-                          Dashboard: {g.showOnDashboard ? 'ON' : 'OFF'}
+                          Siswa: {g.showOnDashboard ? 'ON' : 'OFF'}
                         </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateCms((prev) => ({
-                            ...prev,
-                            gallery: prev.gallery.filter((x) => x.id !== g.id),
-                          }))
-                        }
-                        className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
-                        title="Hapus galeri"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => handleMoveGallery(idx, -1)}
+                          className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30"
+                          title="Geser ke atas"
+                        >
+                          <ArrowUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === cms.gallery.length - 1}
+                          onClick={() => handleMoveGallery(idx, 1)}
+                          className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30"
+                          title="Geser ke bawah"
+                        >
+                          <ArrowDown className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleStartEditGallery(g)}
+                          className="rounded-lg p-1.5 text-indigo-700 hover:bg-indigo-50"
+                          title="Edit item galeri"
+                        >
+                          <Edit3 className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (editingGalleryId === g.id) resetGalleryForm();
+                            updateCms((prev) => ({
+                              ...prev,
+                              gallery: prev.gallery.filter((x) => x.id !== g.id),
+                            }));
+                          }}
+                          className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
+                          title="Hapus galeri"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1016,14 +1684,14 @@ export const AdminCmsCustomizer: React.FC = () => {
         <div className="emboss-card sticky top-20 overflow-hidden rounded-3xl p-4">
           <div className="mb-3 flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
-              <Eye className="h-4 w-4 text-indigo-700" /> Live Preview Real-Time
+              <Eye className="h-4 w-4 text-indigo-700" /> Live Preview Siswa
             </span>
             <span className="rounded-lg bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
-              Otomatis Tersimpan
+              {syncStatus === 'syncing' ? 'Menyimpan...' : 'Otomatis Tersimpan'}
             </span>
           </div>
 
-          {/* Miniature Rendered Portal */}
+          {/* Miniature Rendered Student Portal */}
           <div
             className="lms-preserve-color relative overflow-hidden rounded-2xl border p-3.5 shadow-inner transition-colors"
             style={{
@@ -1032,11 +1700,10 @@ export const AdminCmsCustomizer: React.FC = () => {
               borderColor: activeColors.borderColor,
             }}
           >
-            {/* Preview Login Background */}
-            {cms.backgrounds.login.image && (
+            {cms.backgrounds.siswa.image && (
               <div className="pointer-events-none absolute inset-0 overflow-hidden">
                 <ResolvedImage
-                  fileRef={cms.backgrounds.login.image}
+                  fileRef={cms.backgrounds.siswa.image}
                   alt="Preview Bg"
                   className="h-full w-full object-cover"
                 />
@@ -1044,7 +1711,7 @@ export const AdminCmsCustomizer: React.FC = () => {
                   className="absolute inset-0"
                   style={{
                     backgroundColor: activeColors.background,
-                    opacity: Math.max(0.15, 1 - cms.backgrounds.login.opacity / 100),
+                    opacity: Math.max(0.15, 1 - cms.backgrounds.siswa.opacity / 100),
                   }}
                 />
               </div>
@@ -1083,76 +1750,99 @@ export const AdminCmsCustomizer: React.FC = () => {
                 </div>
               </div>
 
-              {/* Hero Gradient Preview */}
-              <div
-                className="lms-preserve-color rounded-2xl p-3 shadow-md"
-                style={{
-                  background: `linear-gradient(135deg, ${activeColors.gradFrom}, ${activeColors.gradTo})`,
-                  color: activeColors.buttonText,
-                }}
-              >
-                <p className="lms-preserve-color text-[11px] font-bold opacity-90">
-                  Banner Dashboard Siswa & Guru
-                </p>
-                <p className="lms-preserve-color mt-1 line-clamp-2 text-[10px] leading-relaxed opacity-95">
-                  {cms.welcomeText}
-                </p>
-                <div className="mt-2 flex gap-1.5">
-                  <span
-                    className="lms-preserve-color rounded-lg px-2 py-0.5 text-[10px] font-extrabold"
-                    style={{
-                      backgroundColor: activeColors.accent,
-                      color: activeColors.buttonText,
-                    }}
-                  >
-                    Tombol Aksen
-                  </span>
-                  <span
-                    className="lms-preserve-color rounded-lg px-2 py-0.5 text-[10px] font-extrabold"
-                    style={{
-                      backgroundColor: activeColors.success,
-                      color: activeColors.buttonText,
-                    }}
-                  >
-                    Status Aktif
-                  </span>
+              {/* Mini Pengumuman Siswa */}
+              {sd.announcementEnabled && (sd.announcementTitle || sd.announcementText) && (
+                <div
+                  className="lms-preserve-color rounded-xl p-2.5 text-[10px]"
+                  style={{
+                    backgroundColor: sd.announcementBg || '#FEF3C7',
+                    color: sd.announcementTextColor || '#92400E',
+                  }}
+                >
+                  <p className="lms-preserve-color font-extrabold">{sd.announcementTitle}</p>
+                  {sd.announcementText && (
+                    <p className="lms-preserve-color line-clamp-2 opacity-90">
+                      {sd.announcementText}
+                    </p>
+                  )}
                 </div>
-              </div>
+              )}
 
-              {/* Mini Sidebar + Menu Boxes Preview */}
+              {/* Hero Banner Siswa Preview */}
+              {sd.showWelcomeBanner && (
+                <div
+                  className="lms-preserve-color rounded-2xl p-3 shadow-md"
+                  style={{
+                    background: `linear-gradient(135deg, ${sd.bannerFromColor || activeColors.gradFrom}, ${sd.bannerToColor || activeColors.gradTo})`,
+                    color: sd.bannerTextColor || activeColors.buttonText,
+                  }}
+                >
+                  <p className="lms-preserve-color text-[10px] font-bold opacity-90">
+                    {sd.curriculumBadgePrefix}: Paket C
+                  </p>
+                  <p className="lms-preserve-color mt-0.5 text-xs font-extrabold">
+                    {sd.greetingPrefix}, Nama Siswa!
+                  </p>
+                  <p className="lms-preserve-color mt-1 line-clamp-2 text-[10px] leading-relaxed opacity-95">
+                    {sd.welcomeSubtitle}
+                  </p>
+                </div>
+              )}
+
+              {/* Mini Tabs Preview */}
               <div
-                className="lms-preserve-color rounded-xl border p-2.5 text-[11px]"
+                className="lms-preserve-color rounded-xl border p-2 text-[10px]"
                 style={{
                   backgroundColor: activeColors.sidebarBg,
                   borderColor: activeColors.borderColor,
                 }}
               >
-                <p
-                  className="lms-preserve-color mb-1.5 text-[10px] font-bold uppercase"
-                  style={{ color: activeColors.mutedText }}
-                >
-                  Preview Sidebar & Kotak Menu
-                </p>
-                <div className="flex gap-1.5">
+                <div className="grid grid-cols-2 gap-1">
+                  {sd.showTabStatistik && (
+                    <span
+                      className="lms-preserve-color truncate rounded-lg px-2 py-1 text-center font-bold"
+                      style={{
+                        backgroundColor: activeColors.menuActiveBg,
+                        color: activeColors.menuActiveText,
+                      }}
+                    >
+                      {sd.tabStatistikLabel}
+                    </span>
+                  )}
                   <span
-                    className="lms-preserve-color flex-1 truncate rounded-lg px-2 py-1.5 text-center font-bold"
-                    style={{
-                      backgroundColor: activeColors.menuActiveBg,
-                      color: activeColors.menuActiveText,
-                    }}
-                  >
-                    {cms.menuLabels.siswaRuangBelajar}
-                  </span>
-                  <span
-                    className="lms-preserve-color flex-1 truncate rounded-lg border px-2 py-1.5 text-center font-bold"
+                    className="lms-preserve-color truncate rounded-lg border px-2 py-1 text-center font-bold"
                     style={{
                       backgroundColor: activeColors.menuBoxBg,
                       color: activeColors.menuBoxText,
                       borderColor: activeColors.borderColor,
                     }}
                   >
-                    {cms.menuLabels.siswaProfil}
+                    {sd.tabMateriLabel}
                   </span>
+                  {sd.showTabLatihan && (
+                    <span
+                      className="lms-preserve-color truncate rounded-lg border px-2 py-1 text-center font-bold"
+                      style={{
+                        backgroundColor: activeColors.menuBoxBg,
+                        color: activeColors.menuBoxText,
+                        borderColor: activeColors.borderColor,
+                      }}
+                    >
+                      {sd.tabLatihanLabel}
+                    </span>
+                  )}
+                  {sd.showTabUjian && (
+                    <span
+                      className="lms-preserve-color truncate rounded-lg border px-2 py-1 text-center font-bold"
+                      style={{
+                        backgroundColor: activeColors.menuBoxBg,
+                        color: activeColors.menuBoxText,
+                        borderColor: activeColors.borderColor,
+                      }}
+                    >
+                      {sd.tabUjianLabel}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -1168,7 +1858,7 @@ export const AdminCmsCustomizer: React.FC = () => {
                   className="lms-preserve-color text-[10px] font-bold"
                   style={{ color: activeColors.text }}
                 >
-                  Preview Kotak Card & Box Field Input
+                  {sd.statPdfTitle}
                 </p>
                 <div
                   className="lms-preserve-color rounded-lg border px-2.5 py-1.5 text-[10px]"
@@ -1178,19 +1868,33 @@ export const AdminCmsCustomizer: React.FC = () => {
                     borderColor: activeColors.inputBorder,
                   }}
                 >
-                  Contoh kotak input / field pencarian...
+                  {sd.materiSearchPlaceholder}
                 </div>
+              </div>
+
+              {/* Mini Informasi & Galeri Preview */}
+              {sd.showGallerySection && (
                 <div
-                  className="lms-preserve-color rounded-lg border px-2.5 py-1.5 text-[10px]"
+                  className="lms-preserve-color rounded-xl border p-2.5"
                   style={{
-                    backgroundColor: activeColors.insetBg,
-                    color: activeColors.mutedText,
+                    backgroundColor: activeColors.cardBg,
                     borderColor: activeColors.borderColor,
                   }}
                 >
-                  Sub-kotak / panel informasi inset
+                  <p
+                    className="lms-preserve-color text-[10px] font-extrabold uppercase"
+                    style={{ color: activeColors.mutedText }}
+                  >
+                    {sd.gallerySectionTitle}
+                  </p>
+                  <p
+                    className="lms-preserve-color mt-0.5 text-[10px]"
+                    style={{ color: activeColors.text }}
+                  >
+                    {cms.gallery.filter((g) => g.showOnDashboard).length} item tampil di Dashboard Siswa
+                  </p>
                 </div>
-              </div>
+              )}
 
               <p
                 className="lms-preserve-color pt-0.5 text-center text-[10px]"

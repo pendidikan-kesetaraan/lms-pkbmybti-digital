@@ -184,6 +184,59 @@ export interface CmsColors {
   buttonText?: string;
 }
 
+export interface StudentDashboardCms {
+  // Welcome Banner
+  showWelcomeBanner: boolean;
+  curriculumBadgePrefix: string;
+  greetingPrefix: string;
+  welcomeSubtitle: string;
+  bannerFromColor: string;
+  bannerToColor: string;
+  bannerTextColor: string;
+  // Pengumuman Khusus Siswa
+  announcementEnabled: boolean;
+  announcementTitle: string;
+  announcementText: string;
+  announcementBg: string;
+  announcementTextColor: string;
+  // 4 Submenu Tabs Ruang Belajar
+  tabStatistikLabel: string;
+  tabMateriLabel: string;
+  tabLatihanLabel: string;
+  tabUjianLabel: string;
+  showTabStatistik: boolean;
+  showTabLatihan: boolean;
+  showTabUjian: boolean;
+  // 3 Kartu Statistik Durasi & Aktivitas Belajar
+  statPdfTitle: string;
+  statPdfDesc: string;
+  statPdfIconBg: string;
+  statVideoTitle: string;
+  statVideoDesc: string;
+  statVideoIconBg: string;
+  statTotalTitle: string;
+  statTotalIconBg: string;
+  activityHeading: string;
+  activityCtaLabel: string;
+  activityEmptyTitle: string;
+  activityEmptyDesc: string;
+  // Bagian Informasi & Galeri PKBM YBTI
+  showGallerySection: boolean;
+  gallerySectionTitle: string;
+  gallerySectionSubtitle: string;
+  // Profil & Biodata Siswa
+  profilTitle: string;
+  profilSubtitle: string;
+  // Teks Submenu Materi, Latihan, & Ujian
+  materiSearchPlaceholder: string;
+  materiEmptyTitle: string;
+  materiEmptyDesc: string;
+  latihanEmptyTitle: string;
+  latihanEmptyDesc: string;
+  ujianEmptyTitle: string;
+  ujianEmptyDesc: string;
+}
+
 export interface CmsConfig {
   title: string;
   subtitle: string;
@@ -192,6 +245,7 @@ export interface CmsConfig {
   logo?: StoredFileRef | null;
   menuLabels: CmsMenuLabels;
   colors: CmsColors;
+  studentDashboard?: StudentDashboardCms;
   backgrounds: {
     login: PageBgSetting;
     siswa: PageBgSetting;

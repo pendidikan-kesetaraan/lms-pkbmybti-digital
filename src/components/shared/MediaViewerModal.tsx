@@ -103,11 +103,14 @@ export const MediaViewerModal: React.FC<MediaViewerModalProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white/95 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <div
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-white shadow-md ${
-                material.jenis === 'Video'
-                  ? 'bg-gradient-to-br from-amber-500 to-orange-600'
-                  : 'hero-gradient'
-              }`}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl shadow-md"
+              style={{
+                background:
+                  material.jenis === 'Video'
+                    ? 'var(--lms-accent)'
+                    : 'linear-gradient(135deg, var(--lms-grad-from), var(--lms-grad-to))',
+                color: 'var(--lms-btn-text)',
+              }}
             >
               {material.jenis === 'Video' ? (
                 <Video className="h-5 w-5" />

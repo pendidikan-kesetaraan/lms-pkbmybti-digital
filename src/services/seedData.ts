@@ -1,4 +1,10 @@
-import type { CmsColors, CmsConfig, LmsDatabase, StoredFileRef } from '../types/lms';
+import type {
+  CmsColors,
+  CmsConfig,
+  LmsDatabase,
+  StoredFileRef,
+  StudentDashboardCms,
+} from '../types/lms';
 
 const now = Date.now();
 const hoursFromNow = (h: number) => new Date(now + h * 3600 * 1000).toISOString();
@@ -47,6 +53,66 @@ export const DEFAULT_CMS_COLORS: Required<CmsColors> = {
   buttonText: '#FFFFFF',
 };
 
+export const DEFAULT_STUDENT_DASHBOARD_CMS: StudentDashboardCms = {
+  showWelcomeBanner: true,
+  curriculumBadgePrefix: 'Kurikulum Aktif',
+  greetingPrefix: 'Halo',
+  welcomeSubtitle:
+    'Pantau durasi belajar otomatis, akses materi PDF & Video inline, kerjakan latihan soal, dan ikuti ujian terjadwal Anda.',
+  bannerFromColor: '',
+  bannerToColor: '',
+  bannerTextColor: '#FFFFFF',
+  announcementEnabled: false,
+  announcementTitle: 'Pengumuman Penting PKBM YBTI',
+  announcementText: '',
+  announcementBg: '#FEF3C7',
+  announcementTextColor: '#92400E',
+  tabStatistikLabel: 'Statistik Durasi',
+  tabMateriLabel: 'Materi PDF & Video',
+  tabLatihanLabel: 'Latihan Soal',
+  tabUjianLabel: 'Ujian Terjadwal',
+  showTabStatistik: true,
+  showTabLatihan: true,
+  showTabUjian: true,
+  statPdfTitle: 'Durasi Membaca Materi / PDF',
+  statPdfDesc: 'Terekam otomatis setiap kali Anda membuka modul PDF.',
+  statPdfIconBg: '',
+  statVideoTitle: 'Durasi Menonton Video',
+  statVideoDesc: 'Terekam otomatis saat memutar video pembelajaran inline.',
+  statVideoIconBg: '',
+  statTotalTitle: 'Total Akumulasi Belajar',
+  statTotalIconBg: '',
+  activityHeading: 'Proporsi & Riwayat Aktivitas Belajar',
+  activityCtaLabel: 'Lanjut Belajar Materi →',
+  activityEmptyTitle: 'Belum ada catatan durasi belajar',
+  activityEmptyDesc:
+    'Mulai buka materi PDF atau Video di submenu Materi PDF & Video untuk merekam waktu belajar Anda secara otomatis.',
+  showGallerySection: true,
+  gallerySectionTitle: 'Informasi & Galeri PKBM YBTI',
+  gallerySectionSubtitle: '',
+  profilTitle: 'Profil & Biodata Peserta Didik',
+  profilSubtitle:
+    'Lengkapi seluruh data diri dan unggah dokumen persyaratan sesuai jenjang paket Anda.',
+  materiSearchPlaceholder: 'Cari materi pelajaran...',
+  materiEmptyTitle: 'Belum ada materi untuk jenjang Anda',
+  materiEmptyDesc:
+    'Materi akan tampil otomatis khusus sesuai Jenjang Paket Anda saat ditambahkan oleh Guru atau Admin.',
+  latihanEmptyTitle: 'Belum ada latihan soal tersedia',
+  latihanEmptyDesc: 'Latihan soal umum untuk jenjang Anda belum diinput oleh Admin.',
+  ujianEmptyTitle: 'Belum ada Ujian yang dijadwalkan',
+  ujianEmptyDesc:
+    'Ujian hanya akan aktif setelah diinput dan dijadwalkan oleh Admin PKBM YBTI untuk jenjang Anda.',
+};
+
+export function normalizeStudentDashboardCms(
+  sd?: Partial<StudentDashboardCms> | null
+): StudentDashboardCms {
+  return {
+    ...DEFAULT_STUDENT_DASHBOARD_CMS,
+    ...(sd || {}),
+  };
+}
+
 export function normalizeCmsColors(colors?: Partial<CmsColors> | null): Required<CmsColors> {
   const c = colors || {};
   return {
@@ -90,6 +156,7 @@ export const DEFAULT_CMS_CONFIG: CmsConfig = {
     guruMateri: 'Materi PDF & Video',
   },
   colors: { ...DEFAULT_CMS_COLORS },
+  studentDashboard: { ...DEFAULT_STUDENT_DASHBOARD_CMS },
   backgrounds: {
     login: {
       image: staticFile(
