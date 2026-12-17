@@ -30,7 +30,11 @@ import {
 } from '../../utils/formatters';
 import { AppShell, type NavItem } from '../shared/AppShell';
 import { StudentBiodataForm } from '../shared/StudentBiodataForm';
-import { MaterialVisualCard, MediaViewerModal } from '../shared/MediaViewerModal';
+import {
+  MaterialHoverTrigger,
+  MaterialVisualCard,
+  MediaViewerModal,
+} from '../shared/MediaViewerModal';
 import { ResolvedImage, StopMotionEmptyState } from '../shared/StopMotionUI';
 import { AssessmentRunnerModal } from './AssessmentRunnerModal';
 
@@ -81,14 +85,13 @@ export const StudentDashboard: React.FC = () => {
     if (subMenu === 'ujian' && !sd.showTabUjian) setSubMenu('materi');
   }, [subMenu, sd.showTabStatistik, sd.showTabLatihan, sd.showTabUjian]);
 
-  if (!currentStudent) return null;
-
-  const studentJenjang = currentStudent.biodata.jenjang;
+  const studentId = currentStudent?.id;
+  const studentJenjang = currentStudent?.biodata.jenjang;
 
   // Study logs milik siswa ini
   const studentLogs = useMemo(
-    () => db.studyLogs.filter((l) => l.studentId === currentStudent.id),
-    [db.studyLogs, currentStudent.id]
+    () => (studentId ? db.studyLogs.filter((l) => l.studentId === studentId) : []),
+    [db.studyLogs, studentId]
   );
 
   const studyTotals = useMemo(() => {
@@ -153,57 +156,14 @@ export const StudentDashboard: React.FC = () => {
   );
 
   const studentAttempts = useMemo(
-    () => db.attempts.filter((att) => att.studentId === currentStudent.id),
-    [db.attempts, currentStudent.id]
+    () => (studentId ? db.attempts.filter((att) => att.studentId === studentId) : []),
+    [db.attempts, studentId]
   );
 
   const dashboardGallery = useMemo(
     () => cms.gallery.filter((g) => g.showOnDashboard),
     [cms.gallery]
   );
-
-  const handleOpenMaterial = (item: MaterialItem) => {
-    if (!studentJenjang || item.jenjang !== studentJenjang) {
-      pushToast({
-        type: 'error',
-        title: 'Akses materi dibatasi sesuai jenjang',
-        description: `Materi ini khusus untuk ${item.jenjang}. Akun Anda terdaftar di ${studentJenjang || 'belum ada jenjang'}.`,
-      });
-      return;
-    }
-    setActiveMaterial(item);
-  };
-
-  const handleStartAssessment = (item: AssessmentItem) => {
-    if (!studentJenjang || item.jenjang !== studentJenjang) {
-      pushToast({
-        type: 'error',
-        title: 'Akses soal dibatasi sesuai jenjang',
-        description: `Soal ini khusus untuk ${item.jenjang}.`,
-      });
-      return;
-    }
-    setActiveAssessment(item);
-  };
-
-  // 2 Menu Utama Dashboard Siswa (label diatur via CMS Admin)
-  const navItems: NavItem[] = [
-    {
-      id: 'profil',
-      label: cms.menuLabels.siswaProfil,
-      shortLabel: cms.menuLabels.siswaProfil.split(' ')[0] || 'Profil',
-      icon: <UserCircle2 className="h-5 w-5" />,
-    },
-    {
-      id: 'ruang_belajar',
-      label: cms.menuLabels.siswaRuangBelajar,
-      shortLabel: 'Ruang Belajar',
-      icon: <BookOpen className="h-5 w-5" />,
-      badge:
-        studentUjian.filter((u) => getExamStatus(u.startAt, u.endAt, nowMs) === 'sedang_berlangsung')
-          .length || undefined,
-    },
-  ];
 
   const visibleTabs = useMemo(() => {
     const allTabs: {
@@ -251,6 +211,51 @@ export const StudentDashboard: React.FC = () => {
     }
     return map;
   }, [studentLogs]);
+
+  if (!currentStudent) return null;
+
+  const handleOpenMaterial = (item: MaterialItem) => {
+    if (!studentJenjang || item.jenjang !== studentJenjang) {
+      pushToast({
+        type: 'error',
+        title: 'Akses materi dibatasi sesuai jenjang',
+        description: `Materi ini khusus untuk ${item.jenjang}. Akun Anda terdaftar di ${studentJenjang || 'belum ada jenjang'}.`,
+      });
+      return;
+    }
+    setActiveMaterial(item);
+  };
+
+  const handleStartAssessment = (item: AssessmentItem) => {
+    if (!studentJenjang || item.jenjang !== studentJenjang) {
+      pushToast({
+        type: 'error',
+        title: 'Akses soal dibatasi sesuai jenjang',
+        description: `Soal ini khusus untuk ${item.jenjang}.`,
+      });
+      return;
+    }
+    setActiveAssessment(item);
+  };
+
+  // 2 Menu Utama Dashboard Siswa (label diatur via CMS Admin)
+  const navItems: NavItem[] = [
+    {
+      id: 'profil',
+      label: cms.menuLabels.siswaProfil,
+      shortLabel: cms.menuLabels.siswaProfil.split(' ')[0] || 'Profil',
+      icon: <UserCircle2 className="h-5 w-5" />,
+    },
+    {
+      id: 'ruang_belajar',
+      label: cms.menuLabels.siswaRuangBelajar,
+      shortLabel: 'Ruang Belajar',
+      icon: <BookOpen className="h-5 w-5" />,
+      badge:
+        studentUjian.filter((u) => getExamStatus(u.startAt, u.endAt, nowMs) === 'sedang_berlangsung')
+          .length || undefined,
+    },
+  ];
 
   const handleSaveBiodata = (updated: typeof currentStudent) => {
     updateStudent(currentStudent.id, () => updated);
@@ -546,39 +551,55 @@ export const StudentDashboard: React.FC = () => {
                     </div>
 
                     <div className="mt-5 divide-y divide-slate-100">
-                      {studentLogs.map((log) => (
-                        <div
-                          key={log.id}
-                          className="flex flex-wrap items-center justify-between gap-3 py-3"
-                        >
-                          <div className="flex min-w-0 items-center gap-3">
-                            <span
-                              className="lms-preserve-color flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                              style={{
-                                background: log.jenis === 'Video' ? videoIconBg : pdfIconBg,
-                                color: 'var(--lms-btn-text)',
-                              }}
-                            >
-                              {log.jenis === 'Video' ? (
-                                <Video className="h-4 w-4" />
-                              ) : (
-                                <FileText className="h-4 w-4" />
-                              )}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-bold text-slate-800">
-                                {log.materialTitle}
-                              </p>
-                              <p className="text-xs text-slate-500">
-                                {log.mataPelajaran} • Diperbarui {formatDateTimeID(log.updatedAt)}
-                              </p>
+                      {studentLogs.map((log) => {
+                        const matchedMaterial = jenjangMaterials.find(
+                          (m) => m.id === log.materialId
+                        );
+                        const rowContent = (
+                          <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+                            <div className="flex min-w-0 items-center gap-3">
+                              <span
+                                className="lms-preserve-color flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                                style={{
+                                  background: log.jenis === 'Video' ? videoIconBg : pdfIconBg,
+                                  color: 'var(--lms-btn-text)',
+                                }}
+                              >
+                                {log.jenis === 'Video' ? (
+                                  <Video className="h-4 w-4" />
+                                ) : (
+                                  <FileText className="h-4 w-4" />
+                                )}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-bold text-slate-800 group-hover:text-indigo-700">
+                                  {log.materialTitle}
+                                </p>
+                                <p className="text-xs text-slate-500">
+                                  {log.mataPelajaran} • Diperbarui {formatDateTimeID(log.updatedAt)}
+                                </p>
+                              </div>
                             </div>
+                            <span className="rounded-xl bg-slate-100 px-3 py-1.5 font-mono text-xs font-extrabold text-slate-800">
+                              {formatDurationHMS(log.durationSeconds)}
+                            </span>
                           </div>
-                          <span className="rounded-xl bg-slate-100 px-3 py-1.5 font-mono text-xs font-extrabold text-slate-800">
-                            {formatDurationHMS(log.durationSeconds)}
-                          </span>
-                        </div>
-                      ))}
+                        );
+
+                        return matchedMaterial ? (
+                          <MaterialHoverTrigger
+                            key={log.id}
+                            material={matchedMaterial}
+                            watchedSeconds={watchedMap.get(matchedMaterial.id) || log.durationSeconds}
+                            onOpen={handleOpenMaterial}
+                            className="group cursor-pointer rounded-xl px-2 -mx-2 transition-colors hover:bg-slate-50/80"
+                          >
+                            {rowContent}
+                          </MaterialHoverTrigger>
+                        ) : (
+                          <div key={log.id}>{rowContent}</div>
+                        );
+                      })}
                     </div>
                   </>
                 ) : (

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Award,
   CheckCircle2,
@@ -123,8 +124,8 @@ export const AssessmentRunnerModal: React.FC<AssessmentRunnerModalProps> = ({
   // === TAMPILAN HASIL NILAI LANGSUNG SETELAH SUBMIT ===
   if (resultAttempt) {
     const passed = resultAttempt.score >= 70;
-    return (
-      <div className="fixed inset-0 z-[125] flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
+    return createPortal(
+      <div className="fixed inset-0 z-[150] flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
         <div className="emboss-card animate-stop-motion-enter max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl p-6 sm:p-7">
           <div className="text-center">
             <div
@@ -221,14 +222,15 @@ export const AssessmentRunnerModal: React.FC<AssessmentRunnerModalProps> = ({
             </button>
           </div>
         </div>
-      </div>
+      </div>,
+      document.body
     );
   }
 
   const urgentTime = remainingSeconds !== null && remainingSeconds <= 300;
 
-  return (
-    <div className="fixed inset-0 z-[120] flex flex-col bg-slate-100">
+  return createPortal(
+    <div className="fixed inset-0 z-[148] flex flex-col bg-slate-100">
       {/* Top Sticky Runner Header */}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 shadow-sm sm:px-6">
         <div className="min-w-0">
@@ -495,6 +497,7 @@ export const AssessmentRunnerModal: React.FC<AssessmentRunnerModalProps> = ({
           </div>
         </div>
       )}
-    </div>
+    </div>,
+    document.body
   );
 };

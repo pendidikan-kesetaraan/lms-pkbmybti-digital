@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Archive,
   Edit3,
@@ -254,46 +255,49 @@ export const AdminBiodataDocsPanel: React.FC = () => {
         </div>
       )}
 
-      {/* Modal Edit Biodata Siswa */}
-      {editingStudent && (
-        <div
-          className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/70 p-2 sm:p-4 backdrop-blur-sm"
-          onClick={() => setEditingStudent(null)}
-        >
+      {/* Modal Edit Biodata Siswa — Portaled to document.body */}
+      {editingStudent &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="relative max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-3xl bg-slate-50 p-4 shadow-2xl sm:p-6"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-950/70 p-2 sm:p-4 backdrop-blur-sm"
+            onClick={() => setEditingStudent(null)}
           >
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-extrabold text-slate-900">
-                Edit Biodata & Dokumen: {editingStudent.biodata.namaLengkap || editingStudent.username}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEditingStudent(null)}
-                className="emboss-btn-soft rounded-xl p-2 text-slate-600"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
+            <div
+              className="relative max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-3xl bg-slate-50 p-4 shadow-2xl sm:p-6"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="text-lg font-extrabold text-slate-900">
+                  Edit Biodata & Dokumen: {editingStudent.biodata.namaLengkap || editingStudent.username}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setEditingStudent(null)}
+                  className="emboss-btn-soft rounded-xl p-2 text-slate-600"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
 
-            <StudentBiodataForm
-              student={editingStudent}
-              isAdminMode={true}
-              title={`Mode Admin — Edit Profil @${editingStudent.username}`}
-              subtitle="Perubahan langsung tersimpan pada akun peserta didik."
-              onSave={(updated) => {
-                updateStudent(editingStudent.id, () => updated);
-                pushToast({
-                  type: 'success',
-                  title: 'Biodata siswa berhasil diperbarui!',
-                });
-                setEditingStudent(null);
-              }}
-            />
-          </div>
-        </div>
-      )}
+              <StudentBiodataForm
+                student={editingStudent}
+                isAdminMode={true}
+                title={`Mode Admin — Edit Profil @${editingStudent.username}`}
+                subtitle="Perubahan langsung tersimpan pada akun peserta didik."
+                onSave={(updated) => {
+                  updateStudent(editingStudent.id, () => updated);
+                  pushToast({
+                    type: 'success',
+                    title: 'Biodata siswa berhasil diperbarui!',
+                  });
+                  setEditingStudent(null);
+                }}
+              />
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

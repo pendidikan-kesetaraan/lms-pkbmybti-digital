@@ -13,7 +13,11 @@ import type { Jenjang, MaterialItem } from '../../types/lms';
 import { useLms } from '../../context/LmsContext';
 import { SUBJECTS_BY_JENJANG } from '../../utils/formatters';
 import { convertMediaUrl } from '../../services/mediaConverter';
-import { MaterialVisualCard, MediaViewerModal } from './MediaViewerModal';
+import {
+  MaterialHoverTrigger,
+  MaterialVisualCard,
+  MediaViewerModal,
+} from './MediaViewerModal';
 import { StopMotionEmptyState } from './StopMotionUI';
 
 interface MaterialManagerProps {
@@ -328,25 +332,23 @@ export const MaterialManager: React.FC<MaterialManagerProps> = ({ actorRole }) =
                 {liveConversion.embedUrl}
               </code>
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                setActivePreview({
-                  id: 'preview_temp',
-                  jenjang,
-                  mataPelajaran:
-                    mataPelajaran === '__custom__' ? customMapel || 'Preview' : mataPelajaran,
-                  materiTentang: materiTentang || DEFAULT_MATERI_TENTANG,
-                  jenis,
-                  rawUrl,
-                  createdBy: actorRole,
-                  createdAt: new Date().toISOString(),
-                })
-              }
-              className="font-bold text-indigo-700 underline hover:text-indigo-900"
+            <MaterialHoverTrigger
+              material={{
+                id: 'preview_temp',
+                jenjang,
+                mataPelajaran:
+                  mataPelajaran === '__custom__' ? customMapel || 'Preview' : mataPelajaran,
+                materiTentang: materiTentang || DEFAULT_MATERI_TENTANG,
+                jenis,
+                rawUrl,
+                createdBy: actorRole,
+                createdAt: new Date().toISOString(),
+              }}
+              onOpen={setActivePreview}
+              className="inline-flex cursor-pointer font-bold text-indigo-700 underline hover:text-indigo-900"
             >
               Uji Preview Inline
-            </button>
+            </MaterialHoverTrigger>
           </div>
         )}
 
